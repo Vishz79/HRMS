@@ -68,9 +68,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return true;
       }
       return false;
-    } catch (err) {
+    } catch (err: any) {
       console.error('Login error:', err);
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      setError(err.response?.data?.message || 'Invalid email or password');
       return false;
     }
   };
@@ -139,28 +139,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [logout, refreshToken]);
 
-  // For development/testing: mock login function
-  const mockLogin = async (email: string, password: string): Promise<boolean> => {
-    const mockUsers = [
-      { email: 'employee@hrms.com', role: 'employee', name: 'John Employee', department: 'Engineering' },
-      { email: 'supervisor@hrms.com', role: 'supervisor', name: 'Jane Supervisor', department: 'Engineering' },
-      { email: 'pm@hrms.com', role: 'project_manager', name: 'Mike PM', department: 'Product' },
-      { email: 'hr@hrms.com', role: 'hr_manager', name: 'Sarah HR', department: 'Human Resources' },
-      { email: 'admin@hrms.com', role: 'super_admin', name: 'Admin User', department: 'IT' },
-    ];
-
-    const foundUser = mockUsers.find(u => u.email === email);
-    if (foundUser && password === 'password') {
-      setUser(foundUser);
-      localStorage.setItem('hrms_user', JSON.stringify(foundUser));
-      return true;
-    }
-    return false;
-  };
-
   const value = {
     user,
-    login: process.env.NODE_ENV === 'development' ? mockLogin : login,
+    login,   // ✅ Always use backend now (no mockLogin)
     logout,
     isAuthenticated: !!user,
     loading,

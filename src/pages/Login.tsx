@@ -42,13 +42,7 @@ const handleSubmit = async (e: React.FormEvent) => {
   }
 };
 
-  const demoAccounts = [
-    { role: 'Employee', email: 'employee@hrms.com', password: 'password' },
-    { role: 'Supervisor', email: 'supervisor@hrms.com', password: 'password' },
-    { role: 'Project Manager', email: 'pm@hrms.com', password: 'password' },
-    { role: 'HR Manager', email: 'hr@hrms.com', password: 'password' },
-    { role: 'Super Admin', email: 'admin@hrms.com', password: 'password' },
-  ];
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50 flex items-center justify-center p-4">
@@ -134,21 +128,7 @@ const handleSubmit = async (e: React.FormEvent) => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 gap-2">
-              {demoAccounts.map((account) => (
-                <button
-                  key={account.role}
-                  onClick={() => {
-                    setEmail(account.email);
-                    setPassword(account.password);
-                  }}
-                  className="text-left p-2 rounded-md border border-gray-200 hover:bg-gray-50 transition-colors"
-                >
-                  <div className="font-medium text-sm">{account.role}</div>
-                  <div className="text-xs text-gray-500">{account.email}</div>
-                </button>
-              ))}
-            </div>
+           
           </CardContent>
         </Card>
       </div>
