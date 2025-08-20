@@ -7,6 +7,9 @@ from flask_cors import CORS
 from pymongo import MongoClient
 
 # -------------------------
+# Flask and JWT setup
+
+# -------------------------
 # Flask app setup
 # -------------------------
 app = Flask(__name__)
