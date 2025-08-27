@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -6,8 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar, CalendarIcon, Clock, FileText } from 'lucide-react';
+import { Calendar, Clock, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 
 const leaveTypes = [
   { value: 'annual', label: 'Annual Leave', balance: 18 },
@@ -27,15 +27,18 @@ export const LeaveApplication = () => {
   });
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const token = localStorage.getItem('hrms_token');
 
   const selectedLeaveType = leaveTypes.find(type => type.value === formData.leaveType);
-  
+
   const calculateDays = () => {
     if (formData.fromDate && formData.toDate) {
       const from = new Date(formData.fromDate);
       const to = new Date(formData.toDate);
-      const diffTime = Math.abs(to.getTime() - from.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+      const diffTime = to.getTime() - from.getTime();
+      if (diffTime < 0) return 0; // invalid range
+      const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
       return formData.halfDay ? 0.5 : diffDays;
     }
     return 0;
@@ -45,23 +48,65 @@ export const LeaveApplication = () => {
     e.preventDefault();
     setLoading(true);
 
-    // Simulate API call
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      if (!token) {
+        toast({
+          title: "Not authenticated",
+          description: "Please log in again to submit leave requests.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const leaveData = {
+        leaveType: formData.leaveType,
+        fromDate: formData.fromDate,
+        toDate: formData.toDate,
+        reason: formData.reason,
+        halfDay: formData.halfDay,
+        days: calculateDays(),
+        submittedAt: new Date().toISOString(),
+      };
+
+      const response = await fetch('http://127.0.0.1:5000/leave-application', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(leaveData),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast({
+          title: "Leave Application Submitted",
+          description: data.message || "Your leave request has been submitted for approval.",
+        });
+        setFormData({
+          leaveType: '',
+          fromDate: '',
+          toDate: '',
+          reason: '',
+          halfDay: false,
+        });
+      } else {
+        toast({
+          title: "Submission Failed",
+          description: data.message || "There was an error submitting your leave application.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
       toast({
-        title: "Leave Application Submitted",
-        description: "Your leave request has been submitted for approval.",
+        title: "Submission Failed",
+        description: "There was an unexpected error submitting your leave application.",
+        variant: "destructive",
       });
-      
-      // Reset form
-      setFormData({
-        leaveType: '',
-        fromDate: '',
-        toDate: '',
-        reason: '',
-        halfDay: false,
-      });
-    }, 1000);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -87,8 +132,11 @@ export const LeaveApplication = () => {
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="leaveType">Leave Type *</Label>
-                  <Select value={formData.leaveType} onValueChange={(value) => setFormData({...formData, leaveType: value})}>
-                    <SelectTrigger>
+                  <Select
+                    value={formData.leaveType}
+                    onValueChange={(value) => setFormData({...formData, leaveType: value})}
+                  >
+                    <SelectTrigger id="leaveType" name="leaveType" required>
                       <SelectValue placeholder="Select leave type" />
                     </SelectTrigger>
                     <SelectContent>
@@ -96,7 +144,9 @@ export const LeaveApplication = () => {
                         <SelectItem key={type.value} value={type.value}>
                           <div className="flex items-center justify-between w-full">
                             <span>{type.label}</span>
-                            <span className="text-xs text-gray-500 ml-2">({type.balance} days left)</span>
+                            <span className="text-xs text-gray-500 ml-2">
+                              ({type.balance} days left)
+                            </span>
                           </div>
                         </SelectItem>
                       ))}
@@ -167,6 +217,7 @@ export const LeaveApplication = () => {
           </Card>
         </div>
 
+        {/* Right-hand sidebar */}
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -219,7 +270,7 @@ export const LeaveApplication = () => {
               <ul className="text-sm text-gray-600 space-y-2">
                 <li>• Submit leave requests at least 3 days in advance</li>
                 <li>• Emergency leave can be applied retrospectively</li>
-                <li>• Medical certificate required for sick leave {'>'}  3 days</li>
+                <li>• Medical certificate required for sick leave &gt; 3 days</li>
                 <li>• Annual leave must be approved by your supervisor</li>
               </ul>
             </CardContent>
@@ -229,3 +280,4 @@ export const LeaveApplication = () => {
     </div>
   );
 };
+export default LeaveApplication;
