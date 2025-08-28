@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Users, Search, Plus, Edit, Trash2, UserPlus, Filter } from 'lucide-react';
+import { Users, Search, Edit, Trash2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 
@@ -44,19 +43,13 @@ const getRoleColor = (role: string) => {
 };
 
 const getStatusColor = (status: string) => {
-  return status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800';
+  return status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600';
 };
 
 export const UserManagement = () => {
   const [users, setUsers] = useState(mockUsers);
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<any>(null);
-  const { user: currentUser } = useAuth();
-  const { toast } = useToast();
-
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
@@ -65,13 +58,14 @@ export const UserManagement = () => {
     status: 'active'
   });
 
+  const { user: currentUser } = useAuth();
+  const { toast } = useToast();
+
   const filteredUsers = users.filter(user => {
     const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         user.department.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-    const matchesStatus = statusFilter === 'all' || user.status === statusFilter;
-    return matchesSearch && matchesRole && matchesStatus;
+                          user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          user.department.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesSearch;
   });
 
   const handleAddUser = () => {
@@ -109,49 +103,60 @@ export const UserManagement = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div
+      className="min-h-screen p-6 space-y-6 text-gray-800"
+      style={{
+        backgroundImage: `
+          url('https://www.transparenttextures.com/patterns/cubes.png'),
+          linear-gradient(135deg, #b7cef1ff 0%, #8bb6f6ff 100%)
+        `,
+        backgroundSize: "cover",
+        backgroundBlendMode: "overlay",
+      }}
+    >
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
-          <p className="text-gray-600 mt-2">Manage system users and their roles</p>
+          <h1 className="text-4xl font-extrabold text-blue-900 mb-3 drop-shadow">User Management</h1>
+          <p className="mb-8 text-lg text-blue-800">Manage system users and their roles</p>
         </div>
-        
+
         <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800">
+            <Button className="bg-blue-200 hover:bg-blue-300 text-gray-900">
               <UserPlus className="h-4 w-4 mr-2" />
               Add User
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="bg-white/70 backdrop-blur-lg border border-gray-200 shadow-lg rounded-xl text-gray-900">
             <DialogHeader>
               <DialogTitle>Add New User</DialogTitle>
-              <DialogDescription>
-                Create a new user account with appropriate role and department
-              </DialogDescription>
+              <DialogDescription>Create a new user account</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 mt-2">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
+                <Label htmlFor="name" className="text-gray-800">Full Name</Label>
                 <Input
                   id="name"
                   value={newUser.name}
                   onChange={(e) => setNewUser({...newUser, name: e.target.value})}
                   placeholder="Enter full name"
+                  className="bg-white/20 text-gray-900 placeholder-gray-500"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email" className="text-gray-800">Email</Label>
                 <Input
                   id="email"
                   type="email"
                   value={newUser.email}
                   onChange={(e) => setNewUser({...newUser, email: e.target.value})}
                   placeholder="Enter email address"
+                  className="bg-white/20 text-gray-900 placeholder-gray-500"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
+                <Label htmlFor="role" className="text-gray-800">Role</Label>
                 <Select value={newUser.role} onValueChange={(value) => setNewUser({...newUser, role: value})}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select role" />
@@ -166,7 +171,7 @@ export const UserManagement = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="department">Department</Label>
+                <Label htmlFor="department" className="text-gray-800">Department</Label>
                 <Select value={newUser.department} onValueChange={(value) => setNewUser({...newUser, department: value})}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select department" />
@@ -180,7 +185,10 @@ export const UserManagement = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <Button onClick={handleAddUser} className="w-full">
+              <Button
+                onClick={handleAddUser}
+                className="w-full bg-blue-200 hover:bg-blue-300 text-gray-900 mt-2"
+              >
                 Add User
               </Button>
             </div>
@@ -188,105 +196,44 @@ export const UserManagement = () => {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">{users.length}</div>
-              <div className="text-sm text-gray-600">Total Users</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">{users.filter(u => u.status === 'active').length}</div>
-              <div className="text-sm text-gray-600">Active Users</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-gray-600">{users.filter(u => u.status === 'inactive').length}</div>
-              <div className="text-sm text-gray-600">Inactive Users</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">{new Set(users.map(u => u.department)).size}</div>
-              <div className="text-sm text-gray-600">Departments</div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
+      {/* User Directory */}
+      <Card className="bg-white/20 backdrop-blur-lg border border-white/30 shadow-lg rounded-xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
+            <Users className="h-5 w-5 text-gray-700" />
             User Directory
           </CardTitle>
-          <CardDescription>
-            View and manage all system users
-          </CardDescription>
+          <CardDescription className="text-gray-700">View and manage all system users</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex gap-4 mb-6">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4" />
               <Input
                 placeholder="Search users..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
+                className="pl-10 bg-white/20 text-gray-900 placeholder-gray-500"
               />
             </div>
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-48">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Filter by role" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                {roles.map((role) => (
-                  <SelectItem key={role.value} value={role.value}>
-                    {role.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48">
-                <SelectValue placeholder="Filter by status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
 
           <div className="space-y-4">
             {filteredUsers.map((user) => (
-              <div key={user.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+              <div key={user.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-white/20 backdrop-blur-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-4">
-                    <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                      <span className="text-white font-medium">
+                    <div className="w-12 h-12 bg-white/30 rounded-full flex items-center justify-center">
+                      <span className="text-gray-900 font-medium">
                         {user.name.split(' ').map(n => n[0]).join('')}
                       </span>
                     </div>
                     <div>
                       <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                      <p className="text-sm text-gray-600">{user.email}</p>
-                      <p className="text-sm text-gray-500">{user.department}</p>
+                      <p className="text-gray-700">{user.email}</p>
+                      <p className="text-gray-600">{user.department}</p>
                     </div>
                   </div>
-                  
                   <div className="flex items-center space-x-3">
                     <Badge className={getRoleColor(user.role)}>
                       {roles.find(r => r.value === user.role)?.label}
@@ -314,7 +261,7 @@ export const UserManagement = () => {
           </div>
 
           {filteredUsers.length === 0 && (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-gray-600">
               No users found matching your criteria.
             </div>
           )}
