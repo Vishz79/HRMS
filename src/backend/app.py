@@ -7,6 +7,7 @@ from flask_jwt_extended import (
 )
 from flask_cors import CORS
 from pymongo import MongoClient
+from bson import ObjectId
 
 # -------------------------
 # Flask app setup
@@ -106,7 +107,7 @@ def register():
 
 
 # -------------------------
-# Leave Application Route
+# Leave Application Route (Create)
 # -------------------------
 @app.route("/leave-application", methods=["POST"])
 @jwt_required()
@@ -119,7 +120,7 @@ def leave_application():
         if not data:
             return jsonify({"message": "Invalid request"}), 400
 
-        # Prepare leave application document
+        # Prepare leave application document with multi-step approvals
         leave_data = {
             "user_email": current_user_email,
             "user_name": claims.get("name"),
@@ -131,16 +132,160 @@ def leave_application():
             "halfDay": data.get("halfDay", False),
             "days": data.get("days"),
             "submittedAt": datetime.utcnow().isoformat(),
-            "status": "Pending"
+            # Multi-step approvals
+            "approvals": {
+                "supervisor": "Pending",
+                "project_manager": "Pending",
+                "hr_manager": "Pending"
+            },
+            "finalStatus": "Pending",
+            "history": [],  # audit trail of actions
+            "updatedAt": datetime.utcnow().isoformat()
         }
 
         # Insert into MongoDB
-        leave_collection.insert_one(leave_data)
+        res = leave_collection.insert_one(leave_data)
 
-        return jsonify({"message": "Leave application submitted successfully!"}), 201
+        return jsonify({"message": "Leave application submitted successfully!", "id": str(res.inserted_id)}), 201
 
     except Exception as e:
         return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+
+# -------------------------
+# Get Pending Leaves for the Logged-in Approver (Sequential)
+# -------------------------
+@app.route("/leave-applications/pending", methods=["GET"])
+@jwt_required()
+def get_pending_leaves():
+    claims = get_jwt()
+    role = claims.get("role")
+
+    if role not in ["supervisor", "project_manager", "hr_manager"]:
+        return jsonify({"message": "Access denied"}), 403
+
+    base_query = {"finalStatus": "Pending"}
+
+    # Enforce sequential visibility:
+    if role == "supervisor":
+        query = {**base_query, "approvals.supervisor": "Pending"}
+    elif role == "project_manager":
+        query = {
+            **base_query,
+            "approvals.supervisor": "Approved",
+            "approvals.project_manager": "Pending"
+        }
+    else:  # hr_manager
+        query = {
+            **base_query,
+            "approvals.supervisor": "Approved",
+            "approvals.project_manager": "Approved",
+            "approvals.hr_manager": "Pending"
+        }
+
+    leaves = list(leave_collection.find(query).sort("submittedAt", -1))
+
+    # Serialize ObjectId
+    for leave in leaves:
+        leave["_id"] = str(leave["_id"])
+
+    return jsonify(leaves), 200
+
+
+# -------------------------
+# Approve / Reject by role (Sequential & Finalize)
+# -------------------------
+@app.route("/leave-applications/<leave_id>/action", methods=["POST"])
+@jwt_required()
+def approve_or_reject(leave_id):
+    try:
+        claims = get_jwt()
+        role = claims.get("role")
+        actor_email = get_jwt_identity()
+        actor_name = claims.get("name")
+
+        if role not in ["supervisor", "project_manager", "hr_manager"]:
+            return jsonify({"message": "Access denied"}), 403
+
+        data = request.json or {}
+        action = data.get("action")  # "Approved" or "Rejected"
+        comment = data.get("comment", "")
+
+        if action not in ["Approved", "Rejected"]:
+            return jsonify({"message": "Invalid action"}), 400
+
+        leave = leave_collection.find_one({"_id": ObjectId(leave_id)})
+        if not leave:
+            return jsonify({"message": "Leave not found"}), 404
+
+        if leave.get("finalStatus") != "Pending":
+            return jsonify({"message": f"Leave already {leave.get('finalStatus')}"}), 400
+
+        # Enforce sequential order:
+        if role == "project_manager" and leave["approvals"]["supervisor"] != "Approved":
+            return jsonify({"message": "Supervisor must approve first"}), 400
+        if role == "hr_manager" and (leave["approvals"]["supervisor"] != "Approved" or leave["approvals"]["project_manager"] != "Approved"):
+            return jsonify({"message": "Project Manager must approve first"}), 400
+
+        if leave["approvals"][role] != "Pending":
+            return jsonify({"message": f"This request is already {leave['approvals'][role]} by {role}"}), 400
+
+        # Apply decision for this role
+        updates = {
+            f"approvals.{role}": action,
+            "updatedAt": datetime.utcnow().isoformat()
+        }
+
+        history_entry = {
+            "by_role": role,
+            "by_email": actor_email,
+            "by_name": actor_name,
+            "action": action,
+            "comment": comment,
+            "at": datetime.utcnow().isoformat()
+        }
+
+        # If rejected at any stage -> final
+        if action == "Rejected":
+            updates["finalStatus"] = "Rejected"
+            updates["rejectedBy"] = role
+            updates["rejectedAt"] = datetime.utcnow().isoformat()
+        else:
+            # If all three approved -> finalize
+            new_approvals = leave["approvals"].copy()
+            new_approvals[role] = "Approved"
+            if all(v == "Approved" for v in new_approvals.values()):
+                updates["finalStatus"] = "Approved"
+                updates["approvedAt"] = datetime.utcnow().isoformat()
+
+        # Push history and set fields
+        leave_collection.update_one(
+            {"_id": ObjectId(leave_id)},
+            {
+                "$set": updates,
+                "$push": {"history": history_entry}
+            }
+        )
+
+        msg = f"Leave {action} by {role}"
+        # You can trigger a notification here (email/SMS/push) after finalization if needed.
+        return jsonify({"message": msg}), 200
+
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+
+# -------------------------
+# (Optional) Get my leave applications (for employees to see status)
+# -------------------------
+@app.route("/my-leave-applications", methods=["GET"])
+@jwt_required()
+def my_leave_applications():
+    email = get_jwt_identity()
+    leaves = list(leave_collection.find({"user_email": email}).sort("submittedAt", -1))
+    for leave in leaves:
+        leave["_id"] = str(leave["_id"])
+    return jsonify(leaves), 200
 
 
 # -------------------------
