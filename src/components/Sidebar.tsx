@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,10 +44,8 @@ const navigation = {
   hr_manager: [
     { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
     { name: 'User Management', href: '/users', icon: Users },
-    { name: 'Leave Management', href: '/leave/approvals', icon: FileText },
     { name: 'Attendance Reports', href: '/attendance', icon: Clock },
     { name: 'Notifications', href: '/notifications', icon: Bell },
-    { name: 'Settings', href: '/settings', icon: Settings },
     { name: 'Profile', href: '/profile', icon: User },
   ],
   super_admin: [
@@ -72,13 +69,13 @@ export const Sidebar = () => {
   const userNav = navigation[user.role] || navigation.employee;
 
   return (
-    <div className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white shadow-lg border-r border-gray-200">
+    <div className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white shadow-md border-r border-blue-100">
       <div className="flex flex-col flex-grow pt-5 pb-4 overflow-y-auto">
         <div className="flex items-center flex-shrink-0 px-4">
-          <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-blue-800 rounded-lg flex items-center justify-center">
+          <div className="w-8 h-8 bg-gradient-to-r from-blue-400 to-blue-500 rounded-lg flex items-center justify-center">
             <span className="text-white font-bold text-sm">HR</span>
           </div>
-          <span className="ml-3 text-xl font-semibold text-gray-900">HRMS</span>
+          <span className="ml-3 text-xl font-semibold text-blue-900">HRMS</span>
         </div>
         
         <div className="mt-8 flex flex-col flex-grow">
@@ -91,13 +88,13 @@ export const Sidebar = () => {
                   to={item.href}
                   className={`group flex items-center px-2 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
                     isActive
-                      ? 'bg-blue-50 text-blue-700 border-r-2 border-blue-700'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                      ? 'bg-blue-100 text-blue-800 border-r-2 border-blue-400'
+                      : 'text-gray-600 hover:bg-blue-50 hover:text-blue-700'
                   }`}
                 >
                   <item.icon
                     className={`mr-3 h-5 w-5 transition-colors ${
-                      isActive ? 'text-blue-500' : 'text-gray-400 group-hover:text-gray-500'
+                      isActive ? 'text-blue-500' : 'text-gray-400 group-hover:text-blue-500'
                     }`}
                   />
                   {item.name}
@@ -106,15 +103,15 @@ export const Sidebar = () => {
             })}
           </nav>
           
-          <div className="px-2 pt-4 border-t border-gray-200">
+          <div className="px-2 pt-4 border-t border-blue-100">
             <div className="flex items-center px-2 py-3 text-sm">
-              <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+              <div className="w-8 h-8 bg-gradient-to-r from-blue-300 to-blue-500 rounded-full flex items-center justify-center">
                 <span className="text-white font-medium text-xs">
                   {user.name.split(' ').map(n => n[0]).join('')}
                 </span>
               </div>
               <div className="ml-3">
-                <p className="text-sm font-medium text-gray-700">{user.name}</p>
+                <p className="text-sm font-medium text-blue-900">{user.name}</p>
                 <p className="text-xs text-gray-500 capitalize">{user.role.replace('_', ' ')}</p>
               </div>
             </div>
@@ -122,7 +119,7 @@ export const Sidebar = () => {
             <Button
               onClick={logout}
               variant="ghost"
-              className="w-full justify-start text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+              className="w-full justify-start text-gray-600 hover:text-blue-700 hover:bg-blue-50"
             >
               <LogOut className="mr-3 h-4 w-4" />
               Sign out
