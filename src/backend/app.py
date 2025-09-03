@@ -12,7 +12,15 @@ from pymongo import MongoClient
 # Flask app setup
 # -------------------------
 app = Flask(__name__)
-CORS(app)
+
+# Updated CORS setup for full preflight support and credentials
+CORS(
+    app,
+    supports_credentials=True,
+    origins=["http://localhost:8080"],
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+)
 
 app.config['JWT_SECRET_KEY'] = 'your-secret-key'  # 🔑 change this in production
 jwt = JWTManager(app)
@@ -26,7 +34,6 @@ client = MongoClient("mongodb+srv://database001:database123@cluster001.ptbnw11.m
 db = client["database001"]            # database name
 users_collection = db["usersdata"]    # users collection
 leave_collection = db["leave_applications"]  # leave applications collection
-
 
 # -------------------------
 # Login Route
@@ -62,7 +69,6 @@ def login():
     else:
         return jsonify({"message": "Invalid password"}), 401
 
-
 # -------------------------
 # Protected Profile Route
 # -------------------------
@@ -74,7 +80,6 @@ def profile():
     return jsonify({
         "message": f"Hello {claims['name']}, you are logged in as {claims['role']} (email: {current_user_email})!"
     })
-
 
 # -------------------------
 # Register Route
@@ -103,7 +108,6 @@ def register():
     })
 
     return jsonify({"message": "User registered successfully!"}), 201
-
 
 # -------------------------
 # Leave Application Route
@@ -141,7 +145,6 @@ def leave_application():
 
     except Exception as e:
         return jsonify({"message": f"Server error: {str(e)}"}), 500
-
 
 # -------------------------
 # Run Flask

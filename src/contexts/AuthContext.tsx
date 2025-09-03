@@ -23,7 +23,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (token && !user) {
         try {
           const response = await axios.get('http://localhost:5000/profile', {
-            headers: { Authorization: `Bearer ${token}` }
+            headers: { Authorization: `Bearer ${token}` },
+            withCredentials: true
           });
           
           const userData = {
@@ -44,15 +45,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     initializeAuth();
+    // eslint-disable-next-line
   }, []);
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setError(null);
     try {
-      const response = await axios.post('http://localhost:5000/login', {
-        email,
-        password
-      });
+      const response = await axios.post(
+        'http://localhost:5000/login',
+        { email, password },
+        { withCredentials: true }
+      );
       
       if (response.data.access_token) {
         const userData = {
@@ -84,9 +87,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshToken = useCallback(async (): Promise<string | null> => {
     try {
-      const response = await axios.post('http://localhost:5000/refresh', {}, {
-        withCredentials: true
-      });
+      const response = await axios.post(
+        'http://localhost:5000/refresh',
+        {},
+        { withCredentials: true }
+      );
       const newToken = response.data.access_token;
       localStorage.setItem('hrms_token', newToken);
       return newToken;
@@ -104,6 +109,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
+        config.withCredentials = true;
         return config;
       },
       error => Promise.reject(error)
@@ -141,7 +147,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const value = {
     user,
-    login,   // ✅ Always use backend now (no mockLogin)
+    login,
     logout,
     isAuthenticated: !!user,
     loading,
