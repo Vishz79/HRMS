@@ -1,73 +1,45 @@
-# Welcome to your Lovable project
+# Human Resource Management System (HRMS)
 
-## Project info
+## 📌 Overview  
+The **Human Resource Management System (HRMS)** is a web-based platform still in the development for **Ambrum Solutions** to streamline and automate HR processes. It integrates **employee data management, leave tracking, and internal notifications** into a single system, reducing manual effort and improving efficiency.  
 
-**URL**: https://lovable.dev/projects/bbd22d8c-21f1-40b0-9ba1-f662233cc4c9
+This project is being developed as part of a 10-month timeline, following the **Dynamic Systems Development Method (DSDM)** to ensure iterative progress and stakeholder collaboration.  
 
-## How can I edit this code?
+---
 
-There are several ways of editing your application.
+## 🛠️ Tech Stack  
 
-**Use Lovable**
+### **Frontend**
+- **React + TypeScipt** – Dashboard UI for HR managers and employees   
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/bbd22d8c-21f1-40b0-9ba1-f662233cc4c9) and start prompting.
+### **Backend**
+- **Python (Flask)** – RESTful API for business logic    
+- **MongoDB** – Document database for flexible data storage  
 
-Changes made via Lovable will be committed automatically to this repo.
+### **Hosting**
+- **Hostinger** – Deployment of backend and frontend (still haven't hosted)
 
-**Use your preferred IDE**
+---
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## ⚙️ Installation & Setup
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+### **Frontend**
+- Download the project zip file.
+- Go to your folder and the in the folder path type " cmd "
+- Then a cmd will open, in there type " code . "
+- Now you are in the VS Code.
+- In VS code, open a new terminal ( ctrl+j) , and type " npm install"
+- After that you will see the node_modules file. Then type "npm run dev".
+- It'll show you a localhost link. Now your frontend is running correctly.
 
-Follow these steps:
+### **Backend**
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/bbd22d8c-21f1-40b0-9ba1-f662233cc4c9) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+- Make sure you have installed Python. You can check that by typing " python --version " in your terminal.
+- If not intall python " pip install python ".
+- Then navigate to your backend folder. ( " cd src/backend " )
+- Then create a virtual environment ( " python -m venv venv " )
+- Then activate the virtual environment ( "venv\Scripts\activate" ) Sometimes it is ( "venv\Scripts\Activate.ps1" ).
+- After activation it shows " (venv) " at the beginning of the file.
+- Now install all Python packages needed for the backend. ( " pip install -r requirements.txt " )
+- Run the Flask server ( "python app.py" ) Sometime it is ( "python3 app.py" )
+- Now it'll show you the server link. That means your backend is running correctly.
