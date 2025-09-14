@@ -44,6 +44,7 @@ const navigation = {
   hr_manager: [
     { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
     { name: 'User Management', href: '/users', icon: Users },
+    { name: 'Leave Approvals', href: '/leave/approvals', icon: FileText },
     { name: 'Attendance Reports', href: '/attendance', icon: Clock },
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Profile', href: '/profile', icon: User },

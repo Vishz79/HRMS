@@ -30,7 +30,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             email: response.data.user?.email || '',
             role: response.data.user?.role || '',
             name: response.data.user?.name || '',
-            department: response.data.user?.department || '',
           };
           
           setUser(userData);
@@ -59,7 +58,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           email: response.data.user.email,
           role: response.data.user.role,
           name: response.data.user.name || email.split('@')[0],
-          department: response.data.user.department || '',
         };
         
         setUser(userData);

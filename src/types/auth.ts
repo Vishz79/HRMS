@@ -2,7 +2,6 @@ export interface User {
   email: string;
   role: string;
   name: string;
-  department: string;
 }
 
 export interface AuthContextType {

@@ -45,7 +45,10 @@ def login():
     if user is None:
         return jsonify({"message": "User not found"}), 404
 
-    if bcrypt.checkpw(password.encode('utf-8'), user['password'].encode('utf-8')):
+    stored_pw = user['password']
+    if isinstance(stored_pw, str):
+        stored_pw = stored_pw.encode('utf-8')
+    if bcrypt.checkpw(password.encode('utf-8'), stored_pw):
         role = user["role"].lower()
         name = user.get("name", email.split('@')[0])
 
@@ -72,8 +75,13 @@ def login():
 def profile():
     current_user_email = get_jwt_identity()
     claims = get_jwt()
+    # Return user object for frontend AuthContext
     return jsonify({
-        "message": f"Hello {claims['name']}, you are logged in as {claims['role']} (email: {current_user_email})!"
+        "user": {
+            "email": current_user_email,
+            "role": claims.get("role", "employee"),
+            "name": claims.get("name", "")
+        }
     })
 
 
@@ -94,7 +102,7 @@ def register():
     if users_collection.find_one({"email": email}):
         return jsonify({"message": "User already exists"}), 400
 
-    hashed_pw = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    hashed_pw = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
 
     users_collection.insert_one({
         "email": email,
@@ -224,7 +232,10 @@ def approve_or_reject(leave_id):
         # Enforce sequential order:
         if role == "project_manager" and leave["approvals"]["supervisor"] != "Approved":
             return jsonify({"message": "Supervisor must approve first"}), 400
-        if role == "hr_manager" and (leave["approvals"]["supervisor"] != "Approved" or leave["approvals"]["project_manager"] != "Approved"):
+        if role == "hr_manager" and (
+            leave["approvals"]["supervisor"] != "Approved" or
+            leave["approvals"]["project_manager"] != "Approved"
+        ):
             return jsonify({"message": "Project Manager must approve first"}), 400
 
         if leave["approvals"][role] != "Pending":
@@ -267,12 +278,50 @@ def approve_or_reject(leave_id):
             }
         )
 
-        msg = f"Leave {action} by {role}"
-        # You can trigger a notification here (email/SMS/push) after finalization if needed.
-        return jsonify({"message": msg}), 200
+        # 🔔 Notifications
+        if action == "Rejected":
+            create_notification(
+                leave["user_email"],
+                "Leave Request",
+                f"Your leave request was REJECTED by {role.capitalize()} ({actor_name})"
+            )
+        elif updates.get("finalStatus") == "Approved":
+            create_notification(
+                leave["user_email"],
+                "Leave Request",
+                "Your leave request was APPROVED by HR Manager"
+            )
+
+        return jsonify({"message": f"Leave {action} by {role}"}), 200
 
     except Exception as e:
         return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+# -------------------------
+# Notifications (for simplicity, stored in a separate collection)
+# -------------------------
+notifications_collection = db["notifications"]
+
+# Helper: create notification
+def create_notification(user_email, type_, message, status="unread"):
+    notifications_collection.insert_one({
+        "user_email": user_email,
+        "type": type_,
+        "message": message,
+        "status": status,
+        "createdAt": datetime.utcnow().isoformat()
+    })
+
+# Get my notifications
+@app.route("/notifications", methods=["GET"])
+@jwt_required()
+def get_notifications():
+    email = get_jwt_identity()
+    notifs = list(notifications_collection.find({"user_email": email}).sort("createdAt", -1))
+    for n in notifs:
+        n["_id"] = str(n["_id"])
+    return jsonify(notifs), 200
+
 
 
 # -------------------------
