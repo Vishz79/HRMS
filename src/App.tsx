@@ -12,7 +12,7 @@ import { Dashboard } from "@/pages/Dashboard";
 import { LeaveApplication } from "@/pages/LeaveApplication";
 import { LeaveStatus } from "@/pages/LeaveStatus";
 import { LeaveApproval } from "@/pages/LeaveApproval";
-import { UserManagement } from "@/pages/UserManagement";
+import UserManagement  from "@/pages/UserManagement";
 import { AccessDenied } from "@/pages/AccessDenied";
 import NotFound from "@/pages/NotFound";
 import { Attendance } from "@/pages/Attendance";

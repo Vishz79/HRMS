@@ -113,6 +113,18 @@ def register():
 
     return jsonify({"message": "User registered successfully!"}), 201
 
+@app.route("/users", methods=["GET"])
+@jwt_required()
+def get_users():
+    claims = get_jwt()
+    if claims.get("role") not in ["super_admin", "hr_manager"]:
+        return jsonify({"message": "Access denied"}), 403
+
+    users = list(users_collection.find({}, {"password": 0}))  # exclude password
+    for u in users:
+        u["_id"] = str(u["_id"])
+    return jsonify(users), 200
+
 
 # -------------------------
 # Leave Application Route (Create)
