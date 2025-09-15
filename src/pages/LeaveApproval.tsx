@@ -21,10 +21,10 @@ export const LeaveApproval = () => {
 
   // fetch pending requests
   useEffect(() => {
+    if (!user || loading) return;
     let intervalId: ReturnType<typeof setInterval>;
 
     const fetchLeaves = async () => {
-      if (!user) return; // wait until user is loaded
       try {
         const res = await axios.get("http://localhost:5000/leave-applications/pending", {
           headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` }
@@ -46,7 +46,7 @@ export const LeaveApproval = () => {
 
     // Cleanup on unmount
     return () => clearInterval(intervalId);
-  }, [user]);
+  }, [user, loading]);
 
   // Show loading while auth is initializing
   if (loading) {

@@ -101,7 +101,7 @@ const AppRoutes = () => {
       <Route
         path="/leave/approvals"
         element={
-          <RoleProtectedRoute allowedRoles={["supervisor", "project_manager"]}>
+          <RoleProtectedRoute allowedRoles={["supervisor", "project_manager","hr_manager"]}>
             <LeaveApproval />
           </RoleProtectedRoute>
         }
