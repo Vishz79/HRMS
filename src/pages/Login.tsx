@@ -119,18 +119,6 @@ const handleSubmit = async (e: React.FormEvent) => {
             </form>
           </CardContent>
         </Card>
-
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg">Demo Accounts</CardTitle>
-            <CardDescription>
-              Click to use demo credentials for testing different roles
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-           
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
