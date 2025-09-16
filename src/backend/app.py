@@ -8,6 +8,8 @@ from flask_jwt_extended import (
 from flask_cors import CORS
 from pymongo import MongoClient
 from bson import ObjectId
+import base64
+from werkzeug.utils import secure_filename
 
 # -------------------------
 # Flask app setup
@@ -15,75 +17,20 @@ from bson import ObjectId
 app = Flask(__name__)
 CORS(app)
 
-app.config['JWT_SECRET_KEY'] = 'your-secret-key'  # 🔑 change this in production
+app.config['JWT_SECRET_KEY'] = 'your-secret-key'
 jwt = JWTManager(app)
 
 # -------------------------
 # MongoDB Atlas Connection
 # -------------------------
-client = MongoClient("mongodb+srv://database001:database123@cluster001.ptbnw11.mongodb.net/?retryWrites=true&w=majority&appName=Cluster001")
+client = MongoClient(
+    "mongodb+srv://database001:database123@cluster001.ptbnw11.mongodb.net/?retryWrites=true&w=majority&appName=Cluster001"
+)
 
-# Select database and collection
-db = client["database001"]            # database name
-users_collection = db["usersdata"]    # users collection
-leave_collection = db["leave_applications"]  # leave applications collection
-
-
-# -------------------------
-# Login Route
-# -------------------------
-@app.route('/login', methods=['POST'])
-def login():
-    data = request.get_json()
-    email = data.get('email')
-    password = data.get('password')
-
-    if not email or not password:
-        return jsonify({"message": "Email and password are required"}), 400
-
-    user = users_collection.find_one({"email": email})
-    if user is None:
-        return jsonify({"message": "User not found"}), 404
-
-    stored_pw = user['password']
-    if isinstance(stored_pw, str):
-        stored_pw = stored_pw.encode('utf-8')
-    if bcrypt.checkpw(password.encode('utf-8'), stored_pw):
-        role = user["role"].lower()
-        name = user.get("name", email.split('@')[0])
-
-        # ✅ identity must be a string, extra data goes into additional_claims
-        access_token = create_access_token(
-            identity=email,
-            additional_claims={"role": role, "name": name}
-        )
-
-        return jsonify({
-            "message": "Login successful",
-            "access_token": access_token,
-            "user": {"email": email, "role": role, "name": name}
-        }), 200
-    else:
-        return jsonify({"message": "Invalid password"}), 401
-
-
-# -------------------------
-# Protected Profile Route
-# -------------------------
-@app.route('/profile', methods=['GET'])
-@jwt_required()
-def profile():
-    current_user_email = get_jwt_identity()
-    claims = get_jwt()
-    # Return user object for frontend AuthContext
-    return jsonify({
-        "user": {
-            "email": current_user_email,
-            "role": claims.get("role", "employee"),
-            "name": claims.get("name", "")
-        }
-    })
-
+db = client["database001"]
+users_collection = db["usersdata"]
+leave_collection = db["leave_applications"]
+notifications_collection = db["notifications"]
 
 # -------------------------
 # Register Route
@@ -113,6 +60,140 @@ def register():
 
     return jsonify({"message": "User registered successfully!"}), 201
 
+# -------------------------
+# Login Route
+# -------------------------
+@app.route('/login', methods=['POST'])
+def login():
+    data = request.get_json()
+    email = data.get('email')
+    password = data.get('password')
+
+    if not email or not password:
+        return jsonify({"message": "Email and password are required"}), 400
+
+    user = users_collection.find_one({"email": email})
+    if user is None:
+        return jsonify({"message": "User not found"}), 404
+
+    stored_pw = user['password']
+    if isinstance(stored_pw, str):
+        stored_pw = stored_pw.encode('utf-8')
+    if bcrypt.checkpw(password.encode('utf-8'), stored_pw):
+        role = user.get("role", "employee").lower()
+        name = user.get("name", email.split('@')[0])
+
+        access_token = create_access_token(
+            identity=email,
+            additional_claims={"role": role, "name": name}
+        )
+
+        return jsonify({
+            "message": "Login successful",
+            "access_token": access_token,
+            "user": {"email": email, "role": role, "name": name}
+        }), 200
+    else:
+        return jsonify({"message": "Invalid password"}), 401
+
+# -------------------------
+# Protected Profile Route
+# -------------------------
+@app.route('/profile', methods=['GET'])
+@jwt_required()
+def profile():
+    current_user_email = get_jwt_identity()
+    claims = get_jwt()
+    return jsonify({
+        "user": {
+            "email": current_user_email,
+            "role": claims.get("role", "employee"),
+            "name": claims.get("name", "")
+        }
+    })
+
+# -------------------------
+# Get user profile
+# -------------------------
+@app.route('/user-profile', methods=['GET'])
+@jwt_required()
+def get_user_profile():
+    email = get_jwt_identity()
+    user = users_collection.find_one({"email": email}, {"password": 0})
+    if not user:
+        return jsonify({"message": "User not found"}), 404
+
+    if "profile_image" in user and user["profile_image"]:
+        profile_image = user["profile_image"]
+    else:
+        profile_image = None
+
+    user["_id"] = str(user["_id"])
+    user["profile_image"] = profile_image
+    return jsonify(user), 200
+
+# -------------------------
+# Update user profile
+# -------------------------
+@app.route('/user-profile', methods=['PUT'])
+@jwt_required()
+def update_user_profile():
+    email = get_jwt_identity()
+    data = request.get_json(force=True, silent=True)
+    if not data:
+        return jsonify({"message": "No data provided"}), 400
+
+    allowed_fields = ["name", "phone", "department"]
+    update_data = {k: v for k, v in data.items() if k in allowed_fields}
+    if not update_data:
+        return jsonify({"message": "No valid fields to update"}), 400
+
+    result = users_collection.update_one({"email": email}, {"$set": update_data})
+    if result.matched_count == 0:
+        return jsonify({"message": "User not found"}), 404
+
+    return jsonify({"message": "Profile updated successfully"}), 200
+
+# -------------------------
+# Upload profile image
+# -------------------------
+@app.route('/user-profile/photo', methods=['POST'])
+@jwt_required()
+def upload_profile_photo():
+    try:
+        email = get_jwt_identity()
+        if 'profileImage' not in request.files:
+            return jsonify({"message": "No file part named 'profileImage'"}), 400
+
+        file = request.files['profileImage']
+        if file.filename == '':
+            return jsonify({"message": "No selected file"}), 400
+
+        filename = secure_filename(file.filename)
+        mime_type = file.mimetype or "application/octet-stream"
+        file_bytes = file.read()
+        encoded = base64.b64encode(file_bytes).decode('utf-8')
+        data_url = f"data:{mime_type};base64,{encoded}"
+
+        result = users_collection.update_one(
+            {"email": email},
+            {"$set": {
+                "profile_image": data_url,
+                "profile_image_filename": filename,
+                "profile_image_updatedAt": datetime.utcnow().isoformat()
+            }}
+        )
+        if result.matched_count == 0:
+            return jsonify({"message": "User not found"}), 404
+
+        return jsonify({"message": "Profile image uploaded", "profile_image": data_url}), 200
+
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+# -------------------------
+# Get all users (admin only)
+# -------------------------
 @app.route("/users", methods=["GET"])
 @jwt_required()
 def get_users():
@@ -120,27 +201,25 @@ def get_users():
     if claims.get("role") not in ["super_admin", "hr_manager"]:
         return jsonify({"message": "Access denied"}), 403
 
-    users = list(users_collection.find({}, {"password": 0}))  # exclude password
+    users = list(users_collection.find({}, {"password": 0}))
     for u in users:
         u["_id"] = str(u["_id"])
     return jsonify(users), 200
 
-
 # -------------------------
-# Leave Application Route (Create)
+# Leave Application Routes
 # -------------------------
 @app.route("/leave-application", methods=["POST"])
 @jwt_required()
 def leave_application():
     try:
-        current_user_email = get_jwt_identity()  # email string
-        claims = get_jwt()  # role & name
+        current_user_email = get_jwt_identity()
+        claims = get_jwt()
 
         data = request.json
         if not data:
             return jsonify({"message": "Invalid request"}), 400
 
-        # Prepare leave application document with multi-step approvals
         leave_data = {
             "user_email": current_user_email,
             "user_name": claims.get("name"),
@@ -152,29 +231,22 @@ def leave_application():
             "halfDay": data.get("halfDay", False),
             "days": data.get("days"),
             "submittedAt": datetime.utcnow().isoformat(),
-            # Multi-step approvals
             "approvals": {
                 "supervisor": "Pending",
                 "project_manager": "Pending",
                 "hr_manager": "Pending"
             },
             "finalStatus": "Pending",
-            "history": [],  # audit trail of actions
+            "history": [],
             "updatedAt": datetime.utcnow().isoformat()
         }
 
-        # Insert into MongoDB
         res = leave_collection.insert_one(leave_data)
-
         return jsonify({"message": "Leave application submitted successfully!", "id": str(res.inserted_id)}), 201
 
     except Exception as e:
         return jsonify({"message": f"Server error: {str(e)}"}), 500
 
-
-# -------------------------
-# Get Pending Leaves for the Logged-in Approver (Sequential)
-# -------------------------
 @app.route("/leave-applications/pending", methods=["GET"])
 @jwt_required()
 def get_pending_leaves():
@@ -186,7 +258,6 @@ def get_pending_leaves():
 
     base_query = {"finalStatus": "Pending"}
 
-    # Enforce sequential visibility:
     if role == "supervisor":
         query = {**base_query, "approvals.supervisor": "Pending"}
     elif role == "project_manager":
@@ -195,7 +266,7 @@ def get_pending_leaves():
             "approvals.supervisor": "Approved",
             "approvals.project_manager": "Pending"
         }
-    else:  # hr_manager
+    else:
         query = {
             **base_query,
             "approvals.supervisor": "Approved",
@@ -204,17 +275,10 @@ def get_pending_leaves():
         }
 
     leaves = list(leave_collection.find(query).sort("submittedAt", -1))
-
-    # Serialize ObjectId
     for leave in leaves:
         leave["_id"] = str(leave["_id"])
-
     return jsonify(leaves), 200
 
-
-# -------------------------
-# Approve / Reject by role (Sequential & Finalize)
-# -------------------------
 @app.route("/leave-applications/<leave_id>/action", methods=["POST"])
 @jwt_required()
 def approve_or_reject(leave_id):
@@ -228,7 +292,7 @@ def approve_or_reject(leave_id):
             return jsonify({"message": "Access denied"}), 403
 
         data = request.json or {}
-        action = data.get("action")  # "Approved" or "Rejected"
+        action = data.get("action")
         comment = data.get("comment", "")
 
         if action not in ["Approved", "Rejected"]:
@@ -241,7 +305,6 @@ def approve_or_reject(leave_id):
         if leave.get("finalStatus") != "Pending":
             return jsonify({"message": f"Leave already {leave.get('finalStatus')}"}), 400
 
-        # Enforce sequential order:
         if role == "project_manager" and leave["approvals"]["supervisor"] != "Approved":
             return jsonify({"message": "Supervisor must approve first"}), 400
         if role == "hr_manager" and (
@@ -253,7 +316,6 @@ def approve_or_reject(leave_id):
         if leave["approvals"][role] != "Pending":
             return jsonify({"message": f"This request is already {leave['approvals'][role]} by {role}"}), 400
 
-        # Apply decision for this role
         updates = {
             f"approvals.{role}": action,
             "updatedAt": datetime.utcnow().isoformat()
@@ -268,20 +330,17 @@ def approve_or_reject(leave_id):
             "at": datetime.utcnow().isoformat()
         }
 
-        # If rejected at any stage -> final
         if action == "Rejected":
             updates["finalStatus"] = "Rejected"
             updates["rejectedBy"] = role
             updates["rejectedAt"] = datetime.utcnow().isoformat()
         else:
-            # If all three approved -> finalize
             new_approvals = leave["approvals"].copy()
             new_approvals[role] = "Approved"
             if all(v == "Approved" for v in new_approvals.values()):
                 updates["finalStatus"] = "Approved"
                 updates["approvedAt"] = datetime.utcnow().isoformat()
 
-        # Push history and set fields
         leave_collection.update_one(
             {"_id": ObjectId(leave_id)},
             {
@@ -290,7 +349,6 @@ def approve_or_reject(leave_id):
             }
         )
 
-        # 🔔 Notifications
         if action == "Rejected":
             create_notification(
                 leave["user_email"],
@@ -310,11 +368,8 @@ def approve_or_reject(leave_id):
         return jsonify({"message": f"Server error: {str(e)}"}), 500
 
 # -------------------------
-# Notifications (for simplicity, stored in a separate collection)
+# Notifications
 # -------------------------
-notifications_collection = db["notifications"]
-
-# Helper: create notification
 def create_notification(user_email, type_, message, status="unread"):
     notifications_collection.insert_one({
         "user_email": user_email,
@@ -324,7 +379,6 @@ def create_notification(user_email, type_, message, status="unread"):
         "createdAt": datetime.utcnow().isoformat()
     })
 
-# Get my notifications
 @app.route("/notifications", methods=["GET"])
 @jwt_required()
 def get_notifications():
@@ -334,10 +388,8 @@ def get_notifications():
         n["_id"] = str(n["_id"])
     return jsonify(notifs), 200
 
-
-
 # -------------------------
-# (Optional) Get my leave applications (for employees to see status)
+# My Leave Applications
 # -------------------------
 @app.route("/my-leave-applications", methods=["GET"])
 @jwt_required()
@@ -347,7 +399,6 @@ def my_leave_applications():
     for leave in leaves:
         leave["_id"] = str(leave["_id"])
     return jsonify(leaves), 200
-
 
 # -------------------------
 # Run Flask

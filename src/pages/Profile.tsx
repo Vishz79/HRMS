@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import axios from "axios";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
@@ -26,9 +27,11 @@ export const Profile = () => {
   const [profileData, setProfileData] = useState({
     name: user?.name || "",
     email: user?.email || "",
-    phone: user?.phone || "",
-    department: user?.department || "",
+    phone: "",
+    department: "",
   });
+  const [loading, setLoading] = useState(true);
+  const [saveMessage, setSaveMessage] = useState("");
 
   const teamMembersSample = [
     { name: "John Doe", role: "Software Engineer", status: "Active" },
@@ -36,16 +39,112 @@ export const Profile = () => {
     { name: "Michael Lee", role: "QA Tester", status: "Active" },
   ];
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // helper to get token and headers
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem("hrms_token");
+    return { Authorization: `Bearer ${token}` };
+  };
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await axios.get("http://localhost:5000/user-profile", {
+          headers: getAuthHeaders(),
+        });
+        setProfileData({
+          name: res.data.name || "",
+          email: res.data.email || "",
+          phone: res.data.phone || "",
+          department: res.data.department || "",
+        });
+        if (res.data.profile_image) setProfileImage(res.data.profile_image);
+      } catch (err) {
+        console.error("fetchProfile error:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfile();
+  }, [user]);
+
+  // Upload image to server
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
+    if (!file) return;
+
+    try {
+      const form = new FormData();
+      form.append("profileImage", file);
+
+      // preview before upload
       const reader = new FileReader();
       reader.onload = () => setProfileImage(reader.result as string);
       reader.readAsDataURL(file);
+
+      const res = await axios.post(
+        "http://localhost:5000/user-profile/photo",
+        form,
+        {
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      if (res.status === 200) {
+        setSaveMessage("Profile image updated.");
+        if (res.data.profile_image) setProfileImage(res.data.profile_image);
+      } else {
+        setSaveMessage("Failed to upload image.");
+      }
+    } catch (err) {
+      console.error("upload error:", err);
+      setSaveMessage("Failed to upload image.");
+    }
+  };
+
+  const handleSave = async () => {
+    try {
+      const res = await axios.put(
+        "http://localhost:5000/user-profile",
+        {
+          name: profileData.name,
+          phone: profileData.phone,
+          department: profileData.department,
+        },
+        { headers: getAuthHeaders() }
+      );
+
+      if (res.status === 200) {
+        setSaveMessage("Profile updated successfully!");
+        setEditMode(false);
+
+        // refetch profile
+        setLoading(true);
+        const fresh = await axios.get("http://localhost:5000/user-profile", {
+          headers: getAuthHeaders(),
+        });
+        setProfileData({
+          name: fresh.data.name || "",
+          email: fresh.data.email || "",
+          phone: fresh.data.phone || "",
+          department: fresh.data.department || "",
+        });
+        if (fresh.data.profile_image) setProfileImage(fresh.data.profile_image);
+        setLoading(false);
+      } else {
+        setSaveMessage("Failed to update profile.");
+      }
+    } catch (err) {
+      console.error("save error:", err);
+      setSaveMessage("Failed to update profile.");
     }
   };
 
   if (!user) return null;
+  if (loading)
+    return <div className="p-8 text-blue-700">Loading profile...</div>;
 
   return (
     <div
@@ -68,9 +167,14 @@ export const Profile = () => {
           <p className="mb-8 text-lg text-blue-800">
             Manage your profile, leave information, and assignments.
           </p>
+          {saveMessage && (
+            <div className="text-green-700 font-semibold mb-2">
+              {saveMessage}
+            </div>
+          )}
         </div>
 
-        {/* Profile Picture + Personal Information Side by Side */}
+        {/* Profile */}
         <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
           <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
             <CardTitle className="flex items-center gap-2 text-blue-900">
@@ -106,7 +210,7 @@ export const Profile = () => {
               />
             </div>
 
-            {/* Personal Info */}
+            {/* Info */}
             <div className="flex-1 space-y-2 w-full md:w-auto">
               {editMode ? (
                 <>
@@ -117,13 +221,7 @@ export const Profile = () => {
                     }
                     placeholder="Name"
                   />
-                  <Input
-                    value={profileData.email}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, email: e.target.value })
-                    }
-                    placeholder="Email"
-                  />
+                  <Input value={profileData.email} disabled placeholder="Email" />
                   <Input
                     value={profileData.phone}
                     onChange={(e) =>
@@ -168,11 +266,10 @@ export const Profile = () => {
                   </p>
                 </>
               )}
-
               <div className="flex justify-end mt-2">
                 <Button
                   className="bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white px-6 py-2 rounded-lg shadow-lg"
-                  onClick={() => setEditMode(!editMode)}
+                  onClick={editMode ? handleSave : () => setEditMode(true)}
                 >
                   {editMode ? "Save" : "Edit Profile"}
                 </Button>
@@ -210,9 +307,9 @@ export const Profile = () => {
           </CardContent>
         </Card>
 
-        {/* Role Specific Sections */}
+        {/* Role Specific */}
         {user.role === "employee" && (
-          <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg hover:shadow-2xl transition-all duration-300 rounded-xl">
+          <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
             <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
               <CardTitle className="flex items-center gap-2 text-blue-900">
                 <Briefcase className="h-5 w-5 text-blue-700" /> My Projects
@@ -229,7 +326,7 @@ export const Profile = () => {
 
         {user.role === "hr_manager" && (
           <>
-            <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg hover:shadow-2xl transition-all duration-300 rounded-xl">
+            <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
               <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
                 <CardTitle className="flex items-center gap-2 text-blue-900">
                   <Users className="h-5 w-5 text-blue-700" /> Recruitment Overview
@@ -241,7 +338,7 @@ export const Profile = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg hover:shadow-2xl transition-all duration-300 rounded-xl">
+            <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
               <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
                 <CardTitle className="flex items-center gap-2 text-blue-900">
                   <Users2 className="h-5 w-5 text-blue-700" /> Team Members
