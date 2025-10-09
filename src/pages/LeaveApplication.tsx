@@ -136,7 +136,7 @@ export const LeaveApplication = () => {
                     value={formData.leaveType}
                     onValueChange={(value) => setFormData({...formData, leaveType: value})}
                   >
-                    <SelectTrigger id="leaveType" name="leaveType" required>
+                    <SelectTrigger id="leaveType" name="leaveType">
                       <SelectValue placeholder="Select leave type" />
                     </SelectTrigger>
                     <SelectContent>

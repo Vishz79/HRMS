@@ -39,7 +39,7 @@ export const LeaveApproval = () => {
 
     fetchLeaves(); // initial fetch
 
-    // 🔔 Auto-refresh pending leave requests every 10 seconds
+    //Auto-refresh pending leave requests every 10 seconds
     intervalId = setInterval(() => {
       fetchLeaves();
     }, 10000);
