@@ -401,6 +401,136 @@ def my_leave_applications():
     return jsonify(leaves), 200
 
 # -------------------------
+# Dashboard Statistics Routes
+# -------------------------
+@app.route("/dashboard/stats", methods=["GET"])
+@jwt_required()
+def get_dashboard_stats():
+    try:
+        claims = get_jwt()
+        role = claims.get("role")
+        email = get_jwt_identity()
+        
+        stats = {}
+        
+        if role == "employee":
+            # Get employee's leave applications count
+            pending_leaves = leave_collection.count_documents({"user_email": email, "finalStatus": "Pending"})
+            approved_leaves = leave_collection.count_documents({"user_email": email, "finalStatus": "Approved"})
+            
+            # Get notifications count
+            unread_notifications = notifications_collection.count_documents({"user_email": email, "status": "unread"})
+            
+            stats = {
+                "leave_balance": "18 days",  # This could be calculated from approved leaves
+                "attendance": "22/23 days",  # Mock for now
+                "pending_requests": str(pending_leaves),
+                "notifications": str(unread_notifications)
+            }
+            
+        elif role in ["supervisor", "project_manager"]:
+            # Get pending approvals for this role
+            if role == "supervisor":
+                pending_approvals = leave_collection.count_documents({"approvals.supervisor": "Pending", "finalStatus": "Pending"})
+            else:
+                pending_approvals = leave_collection.count_documents({
+                    "approvals.supervisor": "Approved", 
+                    "approvals.project_manager": "Pending", 
+                    "finalStatus": "Pending"
+                })
+            
+            # Get team size (mock for now)
+            team_size = users_collection.count_documents({"role": "employee"})
+            
+            stats = {
+                "team_members": str(team_size),
+                "pending_approvals": str(pending_approvals),
+                "team_attendance": "92%",  # Mock
+                "on_leave_today": "2"  # Mock
+            }
+            
+        elif role == "hr_manager":
+            # Get all employees count
+            total_employees = users_collection.count_documents({})
+            
+            # Get leave requests count
+            leave_requests = leave_collection.count_documents({"finalStatus": "Pending"})
+            
+            # Get new hires this month (mock for now)
+            new_hires = 8
+            
+            stats = {
+                "total_employees": str(total_employees),
+                "new_hires": str(new_hires),
+                "leave_requests": str(leave_requests),
+                "performance_reviews": "15"  # Mock
+            }
+            
+        elif role == "super_admin":
+            # Get system-wide statistics
+            total_users = users_collection.count_documents({})
+            total_leaves = leave_collection.count_documents({})
+            
+            stats = {
+                "system_users": str(total_users),
+                "active_sessions": "156",  # Mock
+                "system_alerts": "3",  # Mock
+                "data_backup": "99.9%"  # Mock
+            }
+            
+        return jsonify(stats), 200
+        
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+@app.route("/dashboard/recent-activities", methods=["GET"])
+@jwt_required()
+def get_recent_activities():
+    try:
+        claims = get_jwt()
+        role = claims.get("role")
+        email = get_jwt_identity()
+        
+        activities = []
+        
+        if role == "employee":
+            # Get recent leave applications
+            recent_leaves = list(leave_collection.find(
+                {"user_email": email}, 
+                {"leaveType": 1, "finalStatus": 1, "submittedAt": 1}
+            ).sort("submittedAt", -1).limit(3))
+            
+            for leave in recent_leaves:
+                activities.append(f"{leave['leaveType']} - {leave['finalStatus']}")
+                
+        elif role in ["supervisor", "project_manager", "hr_manager"]:
+            # Get recent approvals/actions
+            recent_leaves = list(leave_collection.find(
+                {}, 
+                {"user_name": 1, "leaveType": 1, "finalStatus": 1, "history": 1}
+            ).sort("updatedAt", -1).limit(4))
+            
+            for leave in recent_leaves:
+                if leave.get('history'):
+                    last_action = leave['history'][-1] if leave['history'] else {}
+                    if last_action.get('by_role') == role:
+                        activities.append(f"Processed {leave['user_name']}'s {leave['leaveType']}")
+                
+        # Fill with mock data if not enough activities
+        while len(activities) < 4:
+            if role == "employee":
+                mock_activities = ["Profile updated", "Attendance marked", "New policy notification", "Training completed"]
+            else:
+                mock_activities = ["Team meeting scheduled", "Performance review completed", "Budget approved", "New hire onboarded"]
+            activities.append(mock_activities[len(activities) % len(mock_activities)])
+            
+        return jsonify(activities[:4]), 200
+        
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+
+# -------------------------
 # Run Flask
 # -------------------------
 if __name__ == '__main__':

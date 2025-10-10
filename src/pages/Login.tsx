@@ -20,7 +20,8 @@ export const Login = () => {
     try {
       const success = await login(email, password);
       if (success) {
-        navigate(`/${user?.role}`);
+        // Always navigate to dashboard after successful login
+        navigate('/dashboard');
       } else {
         setError('Invalid email or password');
       }
