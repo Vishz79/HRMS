@@ -10,16 +10,17 @@ import { Calendar, CheckCircle, XCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AccessDenied } from "./AccessDenied";
 
+// ✅ Import custom CSS for animation + glass effect
+import "./LeaveApproval.css";
+
 export const LeaveApproval = () => {
-  const { user, loading } = useAuth(); // ✅ use loading state
+  const { user, loading } = useAuth();
   const [requests, setRequests] = useState<any[]>([]);
   const [message, setMessage] = useState("");
   const [fetchError, setFetchError] = useState("");
 
-  // Defensive: always lowercase role
   const userRole = user?.role?.toLowerCase() || "employee";
 
-  // fetch pending requests
   useEffect(() => {
     if (!user || loading) return;
     let intervalId: ReturnType<typeof setInterval>;
@@ -27,7 +28,7 @@ export const LeaveApproval = () => {
     const fetchLeaves = async () => {
       try {
         const res = await axios.get("http://localhost:5000/leave-applications/pending", {
-          headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` }
+          headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` },
         });
         setRequests(res.data);
         setFetchError("");
@@ -37,45 +38,37 @@ export const LeaveApproval = () => {
       }
     };
 
-    fetchLeaves(); // initial fetch
+    fetchLeaves();
 
     //Auto-refresh pending leave requests every 10 seconds
     intervalId = setInterval(() => {
       fetchLeaves();
     }, 10000);
 
-    // Cleanup on unmount
     return () => clearInterval(intervalId);
   }, [user, loading]);
 
-  // Show loading while auth is initializing
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-blue-700 text-lg">Loading leave requests...</p>
+        <p className="text-red-700 text-lg">Loading leave requests...</p>
       </div>
     );
   }
 
-  // Access control and fetch error handling
-  if (!user || !user.role) {
-    return <AccessDenied />;
-  }
-  if (!["supervisor", "project_manager", "hr_manager"].includes(userRole)) {
-    return <AccessDenied />;
-  }
-  if (fetchError && fetchError.toLowerCase().includes("access denied")) {
-    return <AccessDenied />;
-  }
+  if (!user || !user.role) return <AccessDenied />;
+  if (!["supervisor", "project_manager", "hr_manager"].includes(userRole)) return <AccessDenied />;
+  if (fetchError && fetchError.toLowerCase().includes("access denied")) return <AccessDenied />;
 
   const handleApproval = async (id: string, action: "Approved" | "Rejected") => {
     try {
-      await axios.post(`http://localhost:5000/leave-applications/${id}/action`, 
+      await axios.post(
+        `http://localhost:5000/leave-applications/${id}/action`,
         { action },
         { headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` } }
       );
       setMessage(`Leave request ${action.toLowerCase()} successfully.`);
-      setRequests(prev => prev.filter(r => r._id !== id)); // remove from list
+      setRequests((prev) => prev.filter((r) => r._id !== id));
       setTimeout(() => setMessage(""), 3000);
     } catch (err: any) {
       console.error("Error approving/rejecting", err.response?.data || err);
@@ -85,13 +78,19 @@ export const LeaveApproval = () => {
   };
 
   return (
-    <div className="min-h-screen p-8 bg-gradient-to-br from-blue-50 to-blue-100">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-4xl font-extrabold text-blue-900 mb-3 drop-shadow">Leave Approvals</h1>
-        <p className="mb-8 text-lg text-blue-800">
-          Review and manage pending leave requests from your team.
-        </p>
+    <div className="leave-approval">
+      {/* 🔴 Background Animated Circles */}
+      <ul className="circles">
+        <li></li><li></li><li></li><li></li><li></li>
+        <li></li><li></li><li></li><li></li><li></li>
+      </ul>
 
+      <div className="page-header">
+        <h1>Leave Approvals</h1>
+        <p>Review and manage pending leave requests from your team.</p>
+      </div>
+
+      <div className="max-w-4xl mx-auto relative z-10">
         {message && (
           <Alert variant="default" className="mb-4">
             <AlertDescription>{message}</AlertDescription>
@@ -111,15 +110,15 @@ export const LeaveApproval = () => {
         ) : (
           <div className="space-y-4">
             {requests.map((req) => (
-              <Card key={req._id} className="shadow-lg hover:shadow-xl border-l-4 border-blue-400">
-                <CardHeader className="flex flex-col md:flex-row md:justify-between md:items-center bg-blue-50">
+              <div className="leave-card" key={req._id}>
+                <CardHeader className="flex flex-col md:flex-row md:justify-between md:items-center">
                   <div>
-                    <CardTitle className="text-blue-800 font-semibold">
+                    <CardTitle className="text-red-800 font-semibold">
                       {req.user_name} –{" "}
-                      <span className="text-sm text-blue-600">{req.role}</span>
+                      <span className="text-sm text-gray-500">{req.role}</span>
                     </CardTitle>
-                    <p className="text-sm text-blue-700 mt-1">
-                      {req.leaveType} | <Calendar className="inline h-4 w-4 text-blue-400" />{" "}
+                    <p className="text-sm text-gray-700 mt-1">
+                      {req.leaveType} | <Calendar className="inline h-4 w-4 text-red-400" />{" "}
                       {req.fromDate} → {req.toDate}
                     </p>
                   </div>
@@ -129,29 +128,30 @@ export const LeaveApproval = () => {
                     </Badge>
                   </div>
                 </CardHeader>
-                <CardContent className="bg-white">
-                  <p className="mb-4 text-blue-800">
+
+                <CardContent>
+                  <p className="mb-4 text-gray-800">
                     <strong>Reason:</strong> {req.reason}
                   </p>
-                  {/* Approve/Reject buttons only if this role is pending */}
+
                   {req.approvals && req.approvals[userRole] === "Pending" && (
                     <div className="flex gap-3">
-                      <Button
-                        className="bg-blue-600 text-white"
+                      <button
+                        className="approve-btn flex items-center"
                         onClick={() => handleApproval(req._id, "Approved")}
                       >
                         <CheckCircle className="h-4 w-4 mr-2" /> Approve
-                      </Button>
-                      <Button
-                        className="bg-red-500 text-white"
+                      </button>
+                      <button
+                        className="reject-btn flex items-center"
                         onClick={() => handleApproval(req._id, "Rejected")}
                       >
                         <XCircle className="h-4 w-4 mr-2" /> Reject
-                      </Button>
+                      </button>
                     </div>
                   )}
                 </CardContent>
-              </Card>
+              </div>
             ))}
           </div>
         )}
@@ -159,3 +159,5 @@ export const LeaveApproval = () => {
     </div>
   );
 };
+
+export default LeaveApproval;

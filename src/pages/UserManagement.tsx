@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/use-toast";
+import "../styles/glass.css"; // use the same style file as dashboard
 
 interface User {
   _id: string;
@@ -43,9 +44,6 @@ const UserManagement: React.FC = () => {
   });
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
-  // -------------------
-  // Fetch Users
-  // -------------------
   const fetchUsers = async () => {
     try {
       const res = await axios.get("http://localhost:5000/users", {
@@ -61,9 +59,6 @@ const UserManagement: React.FC = () => {
     fetchUsers();
   }, []);
 
-  // -------------------
-  // Add User
-  // -------------------
   const handleAddUser = async () => {
     try {
       const payload = {
@@ -92,9 +87,6 @@ const UserManagement: React.FC = () => {
     }
   };
 
-  // -------------------
-  // Edit User
-  // -------------------
   const handleEditUser = async () => {
     if (!editingUser) return;
     try {
@@ -127,9 +119,6 @@ const UserManagement: React.FC = () => {
     }
   };
 
-  // -------------------
-  // Delete User
-  // -------------------
   const handleDeleteUser = async (id: string) => {
     try {
       const res = await axios.delete(`http://localhost:5000/users/${id}`, {
@@ -152,149 +141,182 @@ const UserManagement: React.FC = () => {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-semibold text-gray-800">User Management</h2>
+    <div className="relative min-h-screen p-8 overflow-hidden">
+      {/* Background Animation */}
+      <ul className="circles">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <li key={i}></li>
+        ))}
+      </ul>
+
+      <div className="glass-header mb-6 relative z-10">
+        <h2 className="text-3xl font-bold glass-text-primary">User Management</h2>
+        <p className="glass-text-secondary mt-2">
+          Manage all users, roles, and departments here.
+        </p>
+      </div>
+
+      <div className="flex justify-between items-center mb-6 relative z-10">
+        <h3 className="text-lg font-semibold glass-text-primary">
+          Total Users: {users.length}
+        </h3>
         <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
           <DialogTrigger asChild>
-            <Button>Add User</Button>
+            <Button className="glass-button">Add User</Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="glass-card border border-red-300">
             <DialogHeader>
-              <DialogTitle>Add New User</DialogTitle>
+              <DialogTitle className="glass-text-primary">Add New User</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 mt-4">
               <div>
-                <Label>Name</Label>
+                <Label className="glass-text-secondary">Name</Label>
                 <Input
+                  className="glass-item"
                   value={newUser.name}
                   onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Email</Label>
+                <Label className="glass-text-secondary">Email</Label>
                 <Input
                   type="email"
+                  className="glass-item"
                   value={newUser.email}
                   onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Password</Label>
+                <Label className="glass-text-secondary">Password</Label>
                 <Input
                   type="password"
+                  className="glass-item"
                   value={newUser.password}
                   onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Role</Label>
+                <Label className="glass-text-secondary">Role</Label>
                 <Input
+                  className="glass-item"
                   value={newUser.role}
                   onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Department</Label>
+                <Label className="glass-text-secondary">Department</Label>
                 <Input
+                  className="glass-item"
                   value={newUser.department}
                   onChange={(e) => setNewUser({ ...newUser, department: e.target.value })}
                 />
               </div>
-              <Button onClick={handleAddUser}>Save</Button>
+              <Button className="glass-button w-full" onClick={handleAddUser}>
+                Save
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
       {/* User Table */}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Department</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {users.map((user) => (
-            <TableRow key={user._id}>
-              <TableCell>{user.name}</TableCell>
-              <TableCell>{user.email}</TableCell>
-              <TableCell>{user.role}</TableCell>
-              <TableCell>{user.department}</TableCell>
-              <TableCell>{user.status}</TableCell>
-              <TableCell>
-                <Button
-                  size="sm"
-                  className="mr-2"
-                  onClick={() => {
-                    setEditingUser(user);
-                    setIsEditUserOpen(true);
-                  }}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => handleDeleteUser(user._id)}
-                >
-                  Delete
-                </Button>
-              </TableCell>
+      <div className="glass-card border border-red-300 relative z-10 overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow className="glass-item">
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Department</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {users.map((user) => (
+              <TableRow key={user._id} className="glass-item hover:bg-red-50/40 transition">
+                <TableCell>{user.name}</TableCell>
+                <TableCell>{user.email}</TableCell>
+                <TableCell>{user.role}</TableCell>
+                <TableCell>{user.department}</TableCell>
+                <TableCell>{user.status}</TableCell>
+                <TableCell>
+                  <Button
+                    size="sm"
+                    className="glass-button-outline mr-2"
+                    onClick={() => {
+                      setEditingUser(user);
+                      setIsEditUserOpen(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="glass-button-outline"
+                    onClick={() => handleDeleteUser(user._id)}
+                  >
+                    Delete
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {/* Edit Dialog */}
       {editingUser && (
         <Dialog open={isEditUserOpen} onOpenChange={setIsEditUserOpen}>
-          <DialogContent>
+          <DialogContent className="glass-card border border-red-300">
             <DialogHeader>
-              <DialogTitle>Edit User</DialogTitle>
+              <DialogTitle className="glass-text-primary">Edit User</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
+            <div className="space-y-4 mt-4">
               <div>
-                <Label>Name</Label>
+                <Label className="glass-text-secondary">Name</Label>
                 <Input
+                  className="glass-item"
                   value={editingUser.name}
                   onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Email</Label>
+                <Label className="glass-text-secondary">Email</Label>
                 <Input
+                  className="glass-item"
                   value={editingUser.email}
                   onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Role</Label>
+                <Label className="glass-text-secondary">Role</Label>
                 <Input
+                  className="glass-item"
                   value={editingUser.role}
                   onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Department</Label>
+                <Label className="glass-text-secondary">Department</Label>
                 <Input
+                  className="glass-item"
                   value={editingUser.department}
                   onChange={(e) => setEditingUser({ ...editingUser, department: e.target.value })}
                 />
               </div>
               <div>
-                <Label>Status</Label>
+                <Label className="glass-text-secondary">Status</Label>
                 <Input
+                  className="glass-item"
                   value={editingUser.status}
                   onChange={(e) => setEditingUser({ ...editingUser, status: e.target.value })}
                 />
               </div>
-              <Button onClick={handleEditUser}>Save Changes</Button>
+              <Button className="glass-button w-full" onClick={handleEditUser}>
+                Save Changes
+              </Button>
             </div>
           </DialogContent>
         </Dialog>

@@ -4,9 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bell, CheckCircle, XCircle, AlertCircle, Clock } from "lucide-react";
+import "./NotificationsPage.css"; // ✅ import custom CSS
 
 const getBadgeColor = (status: string) => {
-  return status === "unread" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800";
+  return status === "unread"
+    ? "bg-red-100 text-red-800"
+    : "bg-gray-100 text-gray-800";
 };
 
 const getIcon = (type: string) => {
@@ -36,52 +39,60 @@ export const NotificationsPage = () => {
     fetchNotifications();
   }, []);
 
-  const filtered = filter === "all" ? notifications : notifications.filter(n => n.status === filter);
+  const filtered =
+    filter === "all" ? notifications : notifications.filter((n) => n.status === filter);
 
   return (
-    <div className="min-h-screen p-8 bg-gradient-to-br from-blue-50 to-blue-100">
-      <div className="max-w-5xl mx-auto space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl font-extrabold text-blue-900 drop-shadow">Notifications</h1>
-          <p className="text-lg text-blue-800">Stay updated with system and HR alerts</p>
+    <div className="notif-container">
+      {/* Background animated squares */}
+      <ul className="circles">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <li key={i}></li>
+        ))}
+      </ul>
+
+      <div className="notif-wrapper">
+        <div className="notif-header text-center space-y-2">
+          <h1 className="notif-title">Notifications</h1>
+          <p className="notif-subtitle">Stay updated with system and HR alerts</p>
         </div>
 
         <Tabs defaultValue="all" onValueChange={(val) => setFilter(val as any)} className="w-full">
-          <TabsList className="flex justify-center bg-white/70 border border-blue-100 rounded-xl shadow-sm">
+          <TabsList className="tabs-list">
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="unread">Unread</TabsTrigger>
             <TabsTrigger value="read">Read</TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="space-y-4">
+        <div className="notif-list space-y-4">
           {filtered.map((note) => {
             const Icon = getIcon(note.type);
             return (
-              <Card key={note._id} className="bg-white/80 shadow-sm">
-                <CardHeader className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 flex items-center justify-center rounded-full bg-blue-50">
-                      <Icon className="h-5 w-5 text-blue-600" />
+              <Card key={note._id} className="notif-card">
+                <CardHeader className="notif-card-header">
+                  <div className="notif-card-icon-group">
+                    <div className="notif-icon-circle">
+                      <Icon className="notif-icon" />
                     </div>
                     <div>
-                      <CardTitle className="text-blue-900 text-base">{note.type}</CardTitle>
-                      <div className="flex items-center gap-1 text-sm text-blue-700">
-                        <Clock className="w-3.5 h-3.5" />
+                      <CardTitle className="notif-card-title">{note.type}</CardTitle>
+                      <div className="notif-time">
+                        <Clock className="notif-time-icon" />
                         {new Date(note.createdAt).toLocaleDateString()}
                       </div>
                     </div>
                   </div>
-                  <Badge className={`px-3 py-1 rounded-full text-xs ${getBadgeColor(note.status)}`}>
+                  <Badge className={`notif-badge ${getBadgeColor(note.status)}`}>
                     {note.status}
                   </Badge>
                 </CardHeader>
-                <CardContent className="text-blue-800 text-sm pl-14">{note.message}</CardContent>
+                <CardContent className="notif-card-content">{note.message}</CardContent>
               </Card>
             );
           })}
           {filtered.length === 0 && (
-            <div className="text-center py-12 text-blue-400 text-lg">No {filter} notifications</div>
+            <div className="notif-empty">No {filter} notifications</div>
           )}
         </div>
       </div>

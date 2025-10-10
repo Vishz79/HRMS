@@ -1,0 +1,132 @@
+/* Use Poppins font everywhere */
+body { 
+  font-family: 'Poppins', sans-serif; 
+}
+
+/* ================= Glass Cards ================= */
+.glass-header { 
+          background: rgba(255,255,255,0.2); 
+          backdrop-filter: blur(5px); 
+          -webkit-backdrop-filter: blur(5px); 
+          border-radius:16px; 
+          border:1px solid rgba(210, 127, 127, 0.864); 
+          padding:1.5rem; 
+          margin-bottom:1.5rem; 
+        }
+.glass-card:hover {
+  background: rgba(151, 113, 113, 0.22);
+  border-color: rgba(226, 106, 106, 0.96);
+  box-shadow: 3px 6px 20px rgba(0,0,0,0.06);
+}
+
+/* ================= Welcome Card ================= */
+.glass-welcome {
+   background: rgba(255,255,255,0.01); 
+          backdrop-filter: blur(1px); 
+          -webkit-backdrop-filter: blur(5px); 
+          border-radius:16px; 
+          border:1px solid rgba(210, 107, 107, 0.916); 
+          padding:1.5rem; 
+          margin-bottom:1.5rem; 
+}
+
+/* ================= Items / Squares ================= */
+.glass-item,
+.glass-badge-item {
+  background: rgba(255, 255, 255, 0.); /* fully see-through */
+  border: 1px solid rgba(226, 97, 97, 0.819);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: none;                       /* remove inner shadows */
+  transition: all 0.3s ease;
+}
+.glass-item:hover,
+.glass-badge-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(180, 132, 132, 0.882);
+}
+
+/* ================= Outline Buttons ================= */
+.glass-button-outline {
+  background: rgba(255, 255, 255, 0.005);
+  border: 1px solid rgba(232, 88, 88, 0.905);
+  color: black;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  transition: all 0.3s ease;
+}
+.glass-button-outline:hover {
+  background: rgba(177, 32, 32, 0.496);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ================= Solid Buttons ================= */
+.glass-button {
+  background: rgba(147, 51, 51, 0.01);
+  border: 1px solid rgba(0, 0, 0, 0.02);
+  color: rgb(184, 30, 30);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  transition: all 0.3s ease;
+}
+.glass-button:hover {
+  background: rgba(0, 0, 0, 0.1);
+  border-color: rgba(246, 68, 68, 0.918);
+}
+
+
+
+
+.glass-sidebar {
+  background: hsla(0, 72%, 33%, 0.567);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 0 20px 20px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 2px 0 10px rgba(233, 109, 109, 0.888);
+  width: 250px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 1rem;
+}
+
+
+.glass-text-primary { color:rgba(0, 0, 0, 0.874); }
+.glass-text-secondary { color: rgba(22, 16, 16, 0.7); }
+.glass-icon-primary { color: rgba(218, 33, 33, 0.8); }
+
+/* Background animated squares/circles */
+.circles {
+  position:absolute;
+  top:0; left:0;
+  width:100%; height:100%;
+  overflow:hidden;
+  z-index:0;
+}
+.circles li {
+  position:absolute;
+  display:block;
+  list-style:none;
+  width:20px; height:20px;
+  background: rgba(255,0,0,0.2);
+  border:1px solid rgba(255,0,0,0.4);
+  animation: animate 25s linear infinite;
+  bottom:-150px;
+}
+.circles li:nth-child(1){ left:25%; width:80px; height:80px; animation-delay:0s; }
+.circles li:nth-child(2){ left:10%; width:20px; height:20px; animation-delay:2s; animation-duration:12s; }
+.circles li:nth-child(3){ left:70%; width:20px; height:20px; animation-delay:4s; }
+.circles li:nth-child(4){ left:40%; width:60px; height:60px; animation-delay:0s; animation-duration:18s; }
+.circles li:nth-child(5){ left:65%; width:20px; height:20px; animation-delay:0s; }
+.circles li:nth-child(6){ left:75%; width:110px; height:110px; animation-delay:3s; }
+.circles li:nth-child(7){ left:35%; width:150px; height:150px; animation-delay:7s; }
+.circles li:nth-child(8){ left:50%; width:25px; height:25px; animation-delay:15s; animation-duration:45s; }
+.circles li:nth-child(9){ left:20%; width:15px; height:15px; animation-delay:2s; animation-duration:35s; }
+.circles li:nth-child(10){ left:85%; width:150px; height:150px; animation-delay:0s; animation-duration:11s; }
+
+@keyframes animate {
+  0% { transform: translateY(0) rotate(0deg); opacity:1; }
+  100% { transform: translateY(-1000px) rotate(720deg); opacity:0; }
+}
