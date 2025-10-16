@@ -30,7 +30,6 @@ export const LeaveApplication = () => {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
-  const token = localStorage.getItem('hrms_token');
 
   const selectedLeaveType = leaveTypes.find(type => type.value === formData.leaveType);
 
@@ -50,14 +49,20 @@ export const LeaveApplication = () => {
     e.preventDefault();
     setLoading(true);
     try {
+      const token = localStorage.getItem('hrms_token');
+      console.log('[LeaveApplication] token:', token);
+
       if (!token) {
         toast({
           title: "Not authenticated",
           description: "Please log in again to submit leave requests.",
           variant: "destructive",
         });
+        setLoading(false);
         return;
       }
+
+      const cleanToken = String(token).replace(/^Bearer\s+/i, '');
 
       const leaveData = {
         leaveType: formData.leaveType,
@@ -73,12 +78,15 @@ export const LeaveApplication = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${cleanToken}`,
         },
         body: JSON.stringify(leaveData),
       });
 
-      const data = await response.json();
+      let data: any = {};
+      try { data = await response.json(); } catch (e) { /* non-json response */ }
+
+      console.log('[LeaveApplication] response status:', response.status, 'body:', data);
 
       if (response.ok) {
         toast({
@@ -86,17 +94,17 @@ export const LeaveApplication = () => {
           description: data.message || "Your leave request has been submitted for approval.",
         });
         setFormData({ leaveType: '', fromDate: '', toDate: '', reason: '', halfDay: false });
+      } else if (response.status === 401) {
+        toast({ title: 'Unauthorized', description: data.message || 'Authentication failed. Please login again.', variant: 'destructive' });
+        // Optionally clear auth and redirect to login
       } else {
-        toast({
-          title: "Submission Failed",
-          description: data.message || "There was an error submitting your leave application.",
-          variant: "destructive",
-        });
+        toast({ title: 'Submission Failed', description: data.message || 'There was an error submitting your leave application.', variant: 'destructive' });
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[LeaveApplication] submit error:', error);
       toast({
         title: "Submission Failed",
-        description: "Unexpected error occurred.",
+        description: error.message || "Unexpected error occurred.",
         variant: "destructive",
       });
     } finally {
