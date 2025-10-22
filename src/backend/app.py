@@ -15,7 +15,8 @@ from werkzeug.utils import secure_filename
 # Flask app setup
 # -------------------------
 app = Flask(__name__)
-CORS(app)
+# Enable CORS for development: allow credentials and common origins
+CORS(app, supports_credentials=True, resources={r"/*": {"origins": "*"}})
 
 app.config['JWT_SECRET_KEY'] = 'your-secret-key'
 jwt = JWTManager(app)
@@ -31,6 +32,7 @@ db = client["database001"]
 users_collection = db["usersdata"]
 leave_collection = db["leave_applications"]
 notifications_collection = db["notifications"]
+teams_collection = db["teams"]
 
 # -------------------------
 # Register Route
@@ -198,13 +200,132 @@ def upload_profile_photo():
 @jwt_required()
 def get_users():
     claims = get_jwt()
-    if claims.get("role") not in ["super_admin", "hr_manager"]:
+    # allow project managers to list users so they can create teams
+    if claims.get("role") not in ["super_admin", "hr_manager", "project_manager"]:
         return jsonify({"message": "Access denied"}), 403
 
     users = list(users_collection.find({}, {"password": 0}))
     for u in users:
         u["_id"] = str(u["_id"])
     return jsonify(users), 200
+
+
+@app.route('/teams', methods=['POST'])
+@jwt_required()
+def create_team():
+    try:
+        claims = get_jwt()
+        role = claims.get('role')
+        creator = get_jwt_identity()
+
+        # only project managers or hr_manager can create a team
+        if role not in ['project_manager', 'hr_manager']:
+            return jsonify({'message': 'Access denied'}), 403
+
+        data = request.get_json(force=True)
+        name = data.get('name')
+        members = data.get('members', [])
+        if not name:
+            return jsonify({'message': 'Team name required'}), 400
+
+        team = {
+            'name': name,
+            'members': members,
+            'createdBy': creator,
+            'createdAt': datetime.utcnow().isoformat()
+        }
+        res = teams_collection.insert_one(team)
+        team['_id'] = str(res.inserted_id)
+        return jsonify(team), 201
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/teams', methods=['GET'])
+@jwt_required()
+def list_teams():
+    try:
+        claims = get_jwt()
+        role = claims.get('role')
+        email = get_jwt_identity()
+
+        if role in ['super_admin', 'hr_manager']:
+            teams = list(teams_collection.find({}))
+        elif role == 'project_manager':
+            teams = list(teams_collection.find({'createdBy': email}))
+        else:
+            # employees see teams they belong to
+            teams = list(teams_collection.find({'members': {'$in': [email]}}))
+
+        for t in teams:
+            t['_id'] = str(t['_id'])
+        return jsonify(teams), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/teams/<team_id>', methods=['DELETE'])
+@jwt_required()
+def delete_team(team_id):
+    try:
+        claims = get_jwt()
+        role = claims.get('role')
+        actor = get_jwt_identity()
+
+        team = teams_collection.find_one({'_id': ObjectId(team_id)})
+        if not team:
+            return jsonify({'message': 'Team not found'}), 404
+
+        # hr_manager and super_admin can delete any team
+        if role in ['hr_manager', 'super_admin']:
+            teams_collection.delete_one({'_id': ObjectId(team_id)})
+            return jsonify({'message': 'Team deleted'}), 200
+
+        # project_manager can delete teams they created
+        if role == 'project_manager' and team.get('createdBy') == actor:
+            teams_collection.delete_one({'_id': ObjectId(team_id)})
+            return jsonify({'message': 'Team deleted'}), 200
+
+        return jsonify({'message': 'Access denied'}), 403
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/users/status/today', methods=['GET'])
+@jwt_required()
+def users_status_today():
+    try:
+        # return list of users with attendance and leave flag for today
+        today = datetime.utcnow().strftime('%Y-%m-%d')
+        # attendance records
+        records = list(db.attendance.find({'date': today}))
+        checked_in = {r['employeeId']: r for r in records}
+
+        # leaves for today
+        leaves = list(leave_collection.find({
+            'fromDate': {'$lte': today},
+            'toDate': {'$gte': today},
+            'finalStatus': 'Approved'
+        }))
+        on_leave = set(l['user_email'] for l in leaves)
+
+        # basic user list
+        users = list(users_collection.find({}, {'password': 0}))
+        out = []
+        for u in users:
+            u['_id'] = str(u['_id'])
+            email = u.get('email')
+            out.append({
+                'email': email,
+                'name': u.get('name'),
+                'role': u.get('role'),
+                'checkedIn': email in checked_in,
+                'onLeave': email in on_leave
+            })
+
+        return jsonify(out), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
 
 # -------------------------
 # Leave Application Routes
@@ -528,6 +649,86 @@ def get_recent_activities():
         
     except Exception as e:
         return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+
+@app.route('/refresh', methods=['POST'])
+@jwt_required()
+def refresh():
+    try:
+        identity = get_jwt_identity()
+        claims = get_jwt()
+        # re-issue a new access token based on current identity and claims
+        new_token = create_access_token(identity=identity, additional_claims={
+            'role': claims.get('role'),
+            'name': claims.get('name')
+        })
+        return jsonify({'access_token': new_token}), 200
+    except Exception as e:
+        return jsonify({'message': f'Could not refresh token: {str(e)}'}), 500
+    
+
+# -------------------------
+# Attendance Management
+# -------------------------
+from datetime import datetime
+from flask_jwt_extended import jwt_required, get_jwt_identity
+
+@app.route('/attendance/checkin', methods=['POST'])
+@jwt_required()
+def check_in():
+    # tolerate empty/non-JSON bodies from clients (no body needed)
+    data = request.get_json(silent=True)
+    employee_id = get_jwt_identity()
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    existing = db.attendance.find_one({"employeeId": employee_id, "date": today})
+    if existing:
+        # idempotent: return OK if already checked in
+        return jsonify({"message": "Already checked in for today"}), 200
+
+    db.attendance.insert_one({
+        "employeeId": employee_id,
+        "date": today,
+        "checkInTime": datetime.now().strftime("%H:%M"),
+        "checkOutTime": None,
+        "workedHours": None
+    })
+    return jsonify({"message": "Check-in successful", "date": today}), 200
+
+
+@app.route('/attendance/checkout', methods=['POST'])
+@jwt_required()
+def check_out():
+    # tolerate empty/non-JSON bodies from clients
+    _ = request.get_json(silent=True)
+    employee_id = get_jwt_identity()
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    record = db.attendance.find_one({"employeeId": employee_id, "date": today})
+    if not record:
+        return jsonify({"message": "You haven't checked in today"}), 400
+    if record.get("checkOutTime"):
+        # idempotent: return OK when already checked out
+        return jsonify({"message": "Already checked out for today"}), 200
+
+    check_in_time = datetime.strptime(record["checkInTime"], "%H:%M")
+    check_out_time = datetime.now()
+    worked_hours = round((check_out_time - check_in_time).seconds / 3600, 2)
+
+    db.attendance.update_one(
+        {"_id": record["_id"]},
+        {"$set": {"checkOutTime": check_out_time.strftime("%H:%M"), "workedHours": worked_hours}}
+    )
+    return jsonify({"message": "Check-out successful", "workedHours": worked_hours}), 200
+
+
+@app.route('/attendance/my', methods=['GET'])
+@jwt_required()
+def get_my_attendance():
+    employee_id = get_jwt_identity()
+    records = list(db.attendance.find({"employeeId": employee_id}, {"_id": 0}))
+    return jsonify(records), 200
+
 
 
 # -------------------------

@@ -36,7 +36,7 @@ const getDashboardContent = (role: string, stats: any, activities: string[]) => 
       stats: [
         { title: 'Team Members', value: stats.team_members || '0', icon: Users, color: 'text-black' },
         { title: 'Pending Approvals', value: stats.pending_approvals || '0', icon: AlertCircle, color: 'text-black' },
-        { title: 'Team Attendance', value: stats.team_attendance || '0%', icon: CheckCircle, color: 'text-black' },
+        { title: 'Attendance', value: stats.team_attendance || '0%', icon: CheckCircle, color: 'text-black' },
         { title: 'On Leave Today', value: stats.on_leave_today || '0', icon: Calendar, color: 'text-black' },
       ],
       cards: [

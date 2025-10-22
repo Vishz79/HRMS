@@ -22,9 +22,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       if (token && !user) {
         try {
-          const response = await axios.get('http://localhost:5000/profile', {
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          // sanitize token and set axios default header so requests include it immediately
+          const clean = String(token ?? '').replace(/^Bearer\s+/i, '');
+          axios.defaults.headers.common['Authorization'] = `Bearer ${clean}`;
+          const response = await axios.get('http://localhost:5000/profile');
           
           const userData = {
             email: response.data.user?.email || '',
@@ -61,7 +62,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         };
         
         setUser(userData);
+        // store raw token and set axios default header immediately
         localStorage.setItem('hrms_token', response.data.access_token);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.access_token}`;
         localStorage.setItem('hrms_user', JSON.stringify(userData));
         return true;
       }
@@ -98,9 +101,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const requestInterceptor = axios.interceptors.request.use(
       config => {
-        const token = localStorage.getItem('hrms_token');
+        const token = String(localStorage.getItem('hrms_token') ?? '').replace(/^Bearer\s+/i, '');
         if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
+          // axios headers typing can be strict; cast to any for assignment
+          (config.headers as any) = config.headers || {};
+          (config.headers as any).Authorization = `Bearer ${token}`;
         }
         return config;
       },
