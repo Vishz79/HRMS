@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
+import './Login.css';
 
 export const Login = () => {
   const [email, setEmail] = useState('');
@@ -33,130 +34,19 @@ export const Login = () => {
   };
 
   return (
-    <>
-      {/* Glassmorphism CSS */}
-      <style>{`
-        :root {
-          --white: rgba(137, 6, 6, 0.85);
-          --red: #86261bff;
-        }
-
-      body {
-  /* Replace the linear gradient with this background image setup */
-  background: url('https://ambrumsolutions.com/assets/images/homepage.png') no-repeat center center fixed;
-  background-size: cover; /* Ensures the image covers the entire viewport without distortion */
-  height: 100vh;
-  font-family: 'Montserrat', sans-serif;
-  margin: 0;
-  
-  /* Optional: Add a subtle dark overlay for better text readability if the image is busy/light */
-  /* Uncomment the line below and comment out the 'background' line above if needed */
-  /* background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url('https://example.com/your-background-image.jpg') no-repeat center center fixed; */
-}
-
-
-        .container {
-          position: absolute;
-          transform: translate(-50%, -50%);
-          top: 50%;
-          left: 50%;
-          width: 600px; 
-        }
-
-        form {
-          background: rgba(230, 218, 218, 0.3);
-          padding: 3em;
-          height: auto;
-          border-radius: 20px;
-          border-left: 1px solid var(--white);
-          border-top: 1px solid var(--white);
-          backdrop-filter: blur(10px);
-          box-shadow: 20px 20px 40px -6px rgba(0, 0, 0, 0.2);
-          text-align: center;
-          position: relative;
-          transition: all 0.2s ease-in-out;
-        }
-
-        .logo {
-          max-width: 90px;
-          margin: 0 auto 15px auto;
-          display: block;
-          border-radius: 10px;
-        }
-
-        form p {
-          font-weight: 600;
-          color: #550909ff;
-          font-size: 1.6rem;
-          margin-top: 0;
-          margin-bottom: 30px;
-          text-shadow: 2px 2px 6px rgba(0,0,0,0.3);
-        }
-
-        form input {
-          background: transparent;
-          width: 300px;
-          padding: 1em;
-          margin-bottom: 1.5em;
-          border: none;
-          border-left: 1px solid var(--white);
-          border-top: 1px solid var(--white);
-          border-radius: 50px;
-          backdrop-filter: blur(5px);
-          box-shadow: 4px 4px 60px rgba(0, 0, 0, 0.2);
-          color: #580d0dff;
-          font-weight: 500;
-          transition: all 0.2s ease-in-out;
-          text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-        }
-
-        form input::placeholder {
-          color: #670f0fff;
-          font-weight: 400;
-        }
-
-        form input[type="submit"] {
-          margin-top: 10px;
-          width: 160px;
-          font-size: 1rem;
-          cursor: pointer;
-          background: var(--red);
-          color: #ebddddff;
-          font-weight: bold;
-          border: none;
-          transition: background 0.3s ease-in-out;
-        }
-
-        form input[type="submit"]:hover {
-          background: #d1b9b4ff;
-        }
-
-        .drop {
-          background: var(--white);
-          backdrop-filter: blur(10px);
-          border-radius: 10px;
-          border-left: 1px solid var(--white);
-          border-top: 1px solid var(--white);
-          box-shadow: 10px 10px 60px -8px rgba(0,0,0,0.2);
-          position: absolute;
-          transition: all 0.2s ease;
-        }
-
-        .drop-1 { height: 80px; width: 80px; top: -20px; left: -40px; z-index: -1; }
-        .drop-2 { height: 80px; width: 80px; bottom: -30px; right: -10px; }
-        .drop-3 { height: 100px; width: 100px; bottom: 120px; right: -50px; z-index: -1; }
-        .drop-4 { height: 120px; width: 120px; top: -60px; right: -60px; }
-        .drop-5 { height: 60px; width: 60px; bottom: 170px; left: 90px; z-index: -1; }
-
-        a,
-        input:focus,
-        select:focus,
-        textarea:focus,
-        button:focus {
-          outline: none;
-        }
-      `}</style>
-
+    <div
+      className="login-bg"
+      style={{
+        backgroundImage: "url('https://ambrumsolutions.com/assets/images/homepage.png')",
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        minHeight: '100vh',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center'
+      }}
+    >
       <div className="container">
         <form onSubmit={handleSubmit}>
           {/* ✅ Logo added here */}
@@ -190,7 +80,7 @@ export const Login = () => {
               style={{
                 position: 'absolute',
                 right: '10px',
-                top: '50%',
+                top: '40%',
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',
@@ -214,6 +104,6 @@ export const Login = () => {
         <div className="drop drop-4"></div>
         <div className="drop drop-5"></div>
       </div>
-    </>
+    </div>
   );
 };

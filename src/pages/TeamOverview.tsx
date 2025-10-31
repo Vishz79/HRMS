@@ -23,11 +23,40 @@ export const TeamOverview = () => {
 
   if (!user) return null;
 
-  // Project meta (no hard-coded members)
+  // Project meta (sample members added so UI can render)
   const projectsMeta = [
-    { id: 'mobile-app', name: "Mobile App Development", deadline: "2025-09-30", status: "On Track", progress: 68, memberCount: 2 },
-    { id: 'website-redesign', name: "Website Redesign", deadline: "2025-10-15", status: "Delayed", progress: 45, memberCount: 2 },
-    { id: 'internal-hrms', name: "Internal HRMS System", deadline: "2025-08-31", status: "Completed", progress: 100, memberCount: 1 },
+    {
+      id: 'mobile-app',
+      name: 'Mobile App Development',
+      deadline: '2025-09-30',
+      status: 'On Track',
+      progress: 68,
+      teamMembers: [
+        { id: 'u1', name: 'Alice Johnson', role: 'Developer', tasks: ['Auth', 'UI'], progress: 70 },
+        { id: 'u2', name: 'Bob Lee', role: 'QA', tasks: ['Testing', 'Bugfixes'], progress: 60 },
+      ],
+    },
+    {
+      id: 'website-redesign',
+      name: 'Website Redesign',
+      deadline: '2025-10-15',
+      status: 'Delayed',
+      progress: 45,
+      teamMembers: [
+        { id: 'u3', name: 'Carol Smith', role: 'Designer', tasks: ['Mockups'], progress: 40 },
+        { id: 'u4', name: 'Dave Kim', role: 'Frontend', tasks: ['Landing', 'Styling'], progress: 50 },
+      ],
+    },
+    {
+      id: 'internal-hrms',
+      name: 'Internal HRMS System',
+      deadline: '2025-08-31',
+      status: 'Completed',
+      progress: 100,
+      teamMembers: [
+        { id: 'u5', name: 'Eve Turner', role: 'Lead', tasks: ['Deployment'], progress: 100 },
+      ],
+    },
   ];
 
   const sanitizedToken = () => {
