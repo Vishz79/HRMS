@@ -12,10 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { TrendingUp, Users } from "lucide-react";
 
+// ✅ Import CSS for red-black glass theme + animated squares
+import "./TeamOverview.css";
+
 export const TeamOverview = () => {
   const { user } = useAuth();
   const [users, setUsers] = useState<Array<any>>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!user) return null;
@@ -113,142 +116,91 @@ export const TeamOverview = () => {
   }, [fetchTeams]);
 
   return (
-    <div
-      className="space-y-6 p-6 min-h-screen"
-      style={{
-        backgroundImage: `url('https://www.transparenttextures.com/patterns/cubes.png'),
-          linear-gradient(135deg, #b7cef1ff 0%, #9dc0f4ff 100%)`,
-        backgroundSize: "cover",
-        backgroundBlendMode: "overlay",
-      }}
-    >
+    <div className="team-overview-page">
+      {/* Animated Red Squares */}
+      <ul className="squares">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <li key={i}></li>
+        ))}
+      </ul>
+
       {/* Page Header */}
-      <div className="text-center mb-6">
-        <h1 className="text-4xl font-extrabold text-blue-900 mb-3 drop-shadow">Team Overview</h1>
-        <p className="mb-8 text-lg text-blue-800">
+      <div className="text-center mb-8 z-10 relative">
+        <h1 className="page-title">Team Overview</h1>
+        <p className="text-lg text-black">
           Manage your team’s progress, tasks, and project status.
         </p>
       </div>
 
-      {/* Users list: show name, role, checked-in, on-leave */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
-          <CardHeader>
-            <CardTitle className="text-blue-900">Team Members</CardTitle>
-            <CardDescription className="text-blue-700">Status today: checked-in / on-leave</CardDescription>
+      {/* Projects */}
+      {projectsMeta.map((project, index) => (
+        <Card
+          key={index}
+          className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl"
+        >
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-100 rounded-t-xl">
+            <CardTitle className="flex items-center gap-2 text-blue-900">
+              <TrendingUp className="h-5 w-5 text-blue-700" /> {project.name}
+            </CardTitle>
+            <CardDescription className="text-blue-700">
+              Project deadline and progress
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            {loading ? (
-              <p>Loading users...</p>
-            ) : (
-              <div className="space-y-3">
-                {status.length === 0 ? (
-                  <p className="text-sm text-gray-500">No status data available</p>
-                ) : (
-                  (selectedTeam ? status.filter(s => selectedTeam.members.includes(s.email)) : status).map((u) => (
-                    <div key={u.email} className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
-                      <div>
-                        <div className="font-medium text-blue-900">{u.name ?? u.email}</div>
-                        <div className="text-sm text-blue-700">{u.role}</div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {u.onLeave && <Badge variant="destructive">On Leave</Badge>}
-                        {u.checkedIn && <Badge variant="outline">Checked In</Badge>}
-                      </div>
+          <CardContent className="text-blue-900">
+            <p>
+              <strong>Deadline:</strong> {project.deadline}
+            </p>
+            <p>
+              <strong>Status:</strong>{" "}
+              <Badge
+                variant={project.status === "On Track" ? "outline" : "destructive"}
+              >
+                {project.status}
+              </Badge>
+            </p>
+            <div className="mt-2 mb-4">
+              <p className="text-sm text-gray-500 mb-1">Progress</p>
+              <Progress
+  value={project.progress}
+  max={100}
+  className="h-3 bg-gray-200 [&>div]:bg-[rgba(0,31,84,0.7)]" // Navy blue with 70% opacity
+/>
+
+              <p className="text-sm mt-1">{project.progress}% completed</p>
+            </div>
+
+            {/* Team Members for this project */}
+            <div>
+              <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
+                <Users className="h-5 w-5 text-blue-700" /> Team Members
+              </h3>
+              <div className="space-y-2">
+                {project.teamMembers.map((member) => (
+                  <div
+                    key={member.id}
+                    className="p-3 border rounded-lg bg-blue-50 hover:bg-blue-100 transition"
+                  >
+                    <div className="flex justify-between items-center mb-1">
+                      <h4 className="font-medium text-blue-900">{member.name}</h4>
+                      <Badge variant="secondary">{member.role}</Badge>
                     </div>
-                  ))
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    <p className="text-sm text-blue-800 mb-1">
+                      Tasks: {member.tasks.join(", ")}
+                    </p>
+                    <Progress
+  value={member.progress}
+  max={100}
+  className="h-2 bg-gray-200 [&>div]:bg-[rgba(0,31,84,0.7)]" // Navy blue with 70% opacity
+/>
 
-        <Card className="bg-white/80 backdrop-blur-xl border border-white/40 shadow-lg rounded-xl">
-          <CardHeader>
-            <CardTitle className="text-blue-900">Manage Teams</CardTitle>
-            <CardDescription className="text-blue-700">Project managers can create teams</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {user.role === 'project_manager' ? (
-                <div>
-                  <button onClick={() => setIsCreating(true)} className="px-4 py-2 bg-blue-700 text-white rounded">Create Team</button>
-                </div>
-              ) : (
-                <p className="text-sm text-gray-500">Only Project Managers can create teams.</p>
-              )}
-
-              {isCreating && (
-                <div className="p-3 border rounded bg-white">
-                  <h4 className="font-medium mb-2">New Team</h4>
-                  <input id="teamName" placeholder="Team name" className="border p-2 w-full mb-2" />
-                  <div className="max-h-40 overflow-auto mb-2">
-                    <div className="flex gap-2 mb-2">
-                      <button className="px-2 py-1 bg-blue-600 text-white rounded" onClick={() => setSelectedMembers(users.map(u => u.email))}>Select all</button>
-                      <button className="px-2 py-1 bg-gray-200 rounded" onClick={() => setSelectedMembers([])}>Clear</button>
-                    </div>
-                    {users.map((u) => (
-                      <label key={u.email} className="flex items-center gap-2 mb-1 p-1 rounded hover:bg-gray-50">
-                        <input type="checkbox" value={u.email} checked={selectedMembers.includes(u.email)} onChange={(e) => {
-                          const val = e.target.value;
-                          setSelectedMembers((s) => s.includes(val) ? s.filter(x => x !== val) : [...s, val]);
-                        }} />
-                        <div className="flex-1 text-sm">
-                          <div className="font-medium">{u.name ?? u.email}</div>
-                          <div className="text-xs text-gray-600">{u.role}</div>
-                        </div>
-                      </label>
-                    ))}
+                    <p className="text-sm mt-1">{member.progress}% completed</p>
                   </div>
-                  <div className="flex gap-2">
-                    <button className="px-3 py-1 bg-green-600 text-white rounded" onClick={() => {
-                      const input = (document.getElementById('teamName') as HTMLInputElement);
-                      const name = input?.value?.trim();
-                      if (!name) return alert('Enter team name');
-                      createTeam(name);
-                    }}>Create</button>
-                    <button className="px-3 py-1 bg-gray-300 rounded" onClick={() => setIsCreating(false)}>Cancel</button>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <h4 className="font-medium mb-2">Teams</h4>
-                <div className="space-y-2">
-                  {teams.length === 0 ? (
-                    <p className="text-sm text-gray-500">No teams created yet.</p>
-                  ) : (
-                    teams.map((t) => (
-                      <div key={t._id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                        <div>
-                          <div className="font-medium">{t.name}</div>
-                          <div className="text-sm text-gray-600">Members: {t.members.length}</div>
-                        </div>
-                        <div className="flex gap-2">
-                          <button className="px-2 py-1 bg-blue-600 text-white rounded" onClick={() => setSelectedTeam(t)}>View</button>
-                          <button className="px-2 py-1 bg-gray-200 rounded" onClick={() => setSelectedTeam(null)}>Clear</button>
-                          {(user.role === 'hr_manager' || user.role === 'super_admin' || (user.role === 'project_manager' && t.createdBy === user.email)) && (
-                            <button className="px-2 py-1 bg-red-600 text-white rounded" onClick={async () => {
-                              if (!confirm('Delete team? This cannot be undone.')) return;
-                              try {
-                                await axios.delete(`http://127.0.0.1:5000/teams/${t._id}`);
-                                await fetchTeams();
-                                if (selectedTeam?._id === t._id) setSelectedTeam(null);
-                              } catch (err: any) {
-                                alert(err.response?.data?.message || 'Failed to delete');
-                              }
-                            }}>Delete</button>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
+                ))}
               </div>
             </div>
           </CardContent>
         </Card>
-      </div>
+      ))}
     </div>
   );
 };

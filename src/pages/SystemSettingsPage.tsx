@@ -3,7 +3,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-export default function SystemSettingsPage() {
+// ✅ Import CSS for glass theme + animated squares
+import "./SystemSettings.css";
+
+export default function SystemSettingsPage(): JSX.Element {
   const [settings, setSettings] = useState({
     companyName: "ABC Pvt Ltd",
     theme: "light",
@@ -16,33 +19,34 @@ export default function SystemSettingsPage() {
     maintenanceMode: false,
   });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     const { name, value, type } = e.target;
     setSettings({
       ...settings,
-      [name]: type === "checkbox" && "checked" in e.target ? (e.target as HTMLInputElement).checked : value,
+      [name]:
+        type === "checkbox" && "checked" in e.target
+          ? (e.target as HTMLInputElement).checked
+          : value,
     });
   };
 
   const handleSave = () => {
-    // In real app: call API here
     toast.success("✅ Settings saved successfully!");
   };
 
   return (
-    <div
-      className="min-h-screen p-8"
-      style={{
-        backgroundImage: `
-          url('https://www.transparenttextures.com/patterns/cubes.png'),
-          linear-gradient(135deg, #b7cef1ff 0%, #9dc0f4ff 100%)
-        `,
-        backgroundSize: "cover",
-        backgroundBlendMode: "overlay",
-      }}
-    >
-      <div className="max-w-5xl mx-auto">
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">⚙️ System Settings</h1>
+    <div className="system-settings-page">
+      {/* Animated Squares */}
+      <ul className="squares">
+        {Array.from({ length: 10 }).map((_, i) => (
+          <li key={i}></li>
+        ))}
+      </ul>
+
+      <div className="max-w-5xl mx-auto relative z-10 w-full">
+        <h1 className="page-title">⚙️ System Settings</h1>
 
         {/* Company Information */}
         <SettingCard title="🏢 Company Information">
@@ -51,7 +55,7 @@ export default function SystemSettingsPage() {
             name="companyName"
             value={settings.companyName}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg"
+            className="w-full p-4 border rounded-lg"
           />
         </SettingCard>
 
@@ -61,11 +65,10 @@ export default function SystemSettingsPage() {
             name="theme"
             value={settings.theme}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg"
+            className="w-full p-4 border rounded-lg"
           >
             <option value="light">🌞 Light</option>
             <option value="dark">🌙 Dark</option>
-            <option value="blue">💙 Soft Blue</option>
           </select>
         </SettingCard>
 
@@ -76,21 +79,25 @@ export default function SystemSettingsPage() {
             name="passwordPolicy"
             value={settings.passwordPolicy}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg mb-4"
+            className="w-full p-4 border rounded-lg mb-4"
           >
             <option value="Weak">Weak</option>
             <option value="Medium">Medium</option>
             <option value="Strong">Strong</option>
           </select>
 
-          <div className="flex items-center gap-2 mb-3">
-            <input
-              type="checkbox"
-              name="twoFactor"
-              checked={settings.twoFactor}
-              onChange={handleChange}
-            />
-            <span>Enable Two-Factor Authentication</span>
+          {/* Two-Factor: label & checkbox aligned left */}
+          <div className="mb-3 w-full">
+            <label className="flex items-center gap-3 cursor-pointer justify-start">
+              <input
+                type="checkbox"
+                name="twoFactor"
+                checked={settings.twoFactor}
+                onChange={handleChange}
+                className="h-4 w-4"
+              />
+              <span className="select-none">Enable Two-Factor Authentication</span>
+            </label>
           </div>
 
           <label className="block font-medium">Session Timeout (minutes)</label>
@@ -99,7 +106,7 @@ export default function SystemSettingsPage() {
             name="sessionTimeout"
             value={settings.sessionTimeout}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg"
+            className="w-full p-4 border rounded-lg"
           />
         </SettingCard>
 
@@ -109,20 +116,23 @@ export default function SystemSettingsPage() {
             name="leavePolicy"
             value={settings.leavePolicy}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg"
+            className="w-full p-4 border rounded-lg"
           />
         </SettingCard>
 
         {/* Notifications */}
         <SettingCard title="📩 Notifications">
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="notifications"
-              checked={settings.notifications}
-              onChange={handleChange}
-            />
-            <span>Enable Email & Push Notifications</span>
+          <div className="mb-3 w-full">
+            <label className="flex items-center gap-3 cursor-pointer justify-start">
+              <input
+                type="checkbox"
+                name="notifications"
+                checked={settings.notifications}
+                onChange={handleChange}
+                className="h-4 w-4"
+              />
+              <span className="select-none">Enable Email & Push Notifications</span>
+            </label>
           </div>
         </SettingCard>
 
@@ -133,21 +143,24 @@ export default function SystemSettingsPage() {
             name="backupFrequency"
             value={settings.backupFrequency}
             onChange={handleChange}
-            className="w-full p-2 border rounded-lg mb-3"
+            className="w-full p-4 border rounded-lg mb-3"
           >
             <option value="Daily">Daily</option>
             <option value="Weekly">Weekly</option>
             <option value="Monthly">Monthly</option>
           </select>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="maintenanceMode"
-              checked={settings.maintenanceMode}
-              onChange={handleChange}
-            />
-            <span>Enable Maintenance Mode</span>
+          <div className="mb-3 w-full">
+            <label className="flex items-center gap-3 cursor-pointer justify-start">
+              <input
+                type="checkbox"
+                name="maintenanceMode"
+                checked={settings.maintenanceMode}
+                onChange={handleChange}
+                className="h-4 w-4"
+              />
+              <span className="select-none">Enable Maintenance Mode</span>
+            </label>
           </div>
         </SettingCard>
 
@@ -166,9 +179,9 @@ export default function SystemSettingsPage() {
  * ✅ Reusable Card Component
  */
 const SettingCard = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <Card className="mb-6 shadow-lg rounded-2xl border border-gray-200">
-    <CardContent className="p-6">
-      <h2 className="text-xl font-semibold text-gray-800 mb-4">{title}</h2>
+  <Card className="mb-6 shadow-lg rounded-2xl border border-red-400 bg-white/25 backdrop-blur-md w-full">
+    <CardContent className="p-6 w-full">
+      <h2 className="text-xl font-semibold mb-4">{title}</h2>
       {children}
     </CardContent>
   </Card>

@@ -1,0 +1,145 @@
+/* Force top-level backgrounds to be transparent (override framework defaults) */
+html,
+body,
+#root,
+#__next,
+.app,
+main {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Background & Glass Theme (more transparent) */
+.role-page {
+  position: relative;
+  min-height: 100vh;
+  background: transparent !important;
+  overflow: hidden;
+  font-family: "Poppins", sans-serif;
+  padding: 2rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+/* Animated Floating Squares - softer / fainter */
+.squares {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.squares li {
+  position: absolute;
+  display: block;
+  list-style: none;
+  width: 20px;
+  height: 20px;
+  background: rgba(255, 0, 0, 0.06); /* reduced alpha */
+  border: 1px solid rgba(0, 0, 0, 0.08); /* reduced contrast */
+  animation: floatSquares 25s linear infinite;
+  bottom: -150px;
+}
+
+.squares li:nth-child(1) { left: 10%; width: 80px; height: 80px; animation-delay: 0s; }
+.squares li:nth-child(2) { left: 20%; width: 20px; height: 20px; animation-delay: 2s; animation-duration: 12s; }
+.squares li:nth-child(3) { left: 30%; width: 25px; height: 25px; animation-delay: 4s; }
+.squares li:nth-child(4) { left: 40%; width: 60px; height: 60px; animation-delay: 0s; animation-duration: 18s; }
+.squares li:nth-child(5) { left: 50%; width: 20px; height: 20px; animation-delay: 0s; }
+.squares li:nth-child(6) { left: 60%; width: 110px; height: 110px; animation-delay: 3s; }
+.squares li:nth-child(7) { left: 70%; width: 150px; height: 150px; animation-delay: 7s; }
+.squares li:nth-child(8) { left: 80%; width: 25px; height: 25px; animation-delay: 15s; animation-duration: 45s; }
+.squares li:nth-child(9) { left: 90%; width: 15px; height: 15px; animation-delay: 2s; animation-duration: 35s; }
+.squares li:nth-child(10){ left: 95%; width: 150px; height: 150px; animation-delay: 0s; animation-duration: 11s; }
+
+@keyframes floatSquares {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(-1000px) rotate(720deg); opacity: 0; }
+}
+
+/* Glass Card */
+.card-glass {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.02) !important; /* lowered from 0.06 */
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 0, 0, 0.08); /* lighter red border */
+  padding: 1.5rem;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.035); /* softer shadow */
+}
+
+/* Card Title */
+.card-title {
+  font-size: 3.2rem; 
+  text-align: center;
+  font-weight: 800;
+  color: #891111; /* dark red */
+  margin-bottom: 1.5rem;
+}
+
+/* Force override for CardTitle inside card-glass (higher specificity + !important) */
+.card-glass .card-title {
+  font-size: 3.0rem !important;
+  line-height: 1.05 !important;
+  text-align: center;
+  font-weight: 800;
+  color: #b91c1c;
+  margin-bottom: 1.5rem;
+}
+
+/* Responsive tweak for smaller screens */
+@media (max-width: 640px) {
+  .card-title {
+    font-size: 2.4rem;
+  }
+  .card-glass .card-title {
+    font-size: 1.8rem !important;
+  }
+}
+
+/* Employee Card */
+.employee-card {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.06); /* lowered from 0.4 */
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: 1.2rem;
+  border: 1px solid rgba(0,0,0,0.08);
+  transition: all 0.28s ease;
+}
+
+.employee-card:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 8px 20px rgba(185, 28, 28, 0.12); /* much lighter hover shadow */
+}
+
+/* Select Trigger Glass - subtler */
+.select-trigger {
+  border-radius: 0.5rem !important;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(4px);
+}
+
+/* Save Button - keep visible but subtle */
+.save-btn {
+  border-radius: 0.75rem;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+  transition: all 0.22s ease;
+}
+
+/* If any component forces a white background, neutralize it */
+.card,
+.card-content,
+.container,
+.page {
+  background: transparent !important;
+  background-color: transparent !important;
+}

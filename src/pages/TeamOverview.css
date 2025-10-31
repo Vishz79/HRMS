@@ -1,0 +1,133 @@
+/* ---------------- Background & Glass Theme ---------------- */
+.team-overview-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+  min-height: 100vh;
+  font-family: "Poppins", sans-serif;
+  position: relative;
+  overflow: hidden;
+  background: #ffffff; /* White background */
+  color: #000000; /* Default text black */
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+/* ---------------- Animated Red Squares ---------------- */
+.team-overview-page .squares {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.team-overview-page .squares li {
+  position: absolute;
+  display: block;
+  width: 25px;
+  height: 25px;
+  background: rgba(255, 0, 0, 0.2); /* Red glass effect */
+  border-radius: 0.25rem;
+  animation: floatSquares 20s linear infinite;
+  bottom: -150px;
+}
+
+.team-overview-page .squares li:nth-child(1) { left: 5%; animation-delay: 0s; }
+.team-overview-page .squares li:nth-child(2) { left: 15%; width: 40px; height: 40px; animation-delay: 2s; }
+.team-overview-page .squares li:nth-child(3) { left: 25%; animation-delay: 4s; }
+.team-overview-page .squares li:nth-child(4) { left: 35%; width: 50px; height: 50px; animation-delay: 1s; }
+.team-overview-page .squares li:nth-child(5) { left: 50%; animation-delay: 3s; }
+.team-overview-page .squares li:nth-child(6) { left: 60%; width: 30px; height: 30px; animation-delay: 5s; }
+.team-overview-page .squares li:nth-child(7) { left: 70%; animation-delay: 0s; }
+.team-overview-page .squares li:nth-child(8) { left: 80%; width: 45px; height: 45px; animation-delay: 7s; }
+.team-overview-page .squares li:nth-child(9) { left: 90%; animation-delay: 6s; }
+.team-overview-page .squares li:nth-child(10) { left: 40%; width: 35px; height: 35px; animation-delay: 8s; }
+
+@keyframes floatSquares {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0.6; }
+  50% { opacity: 0.3; }
+  100% { transform: translateY(-110vh) rotate(360deg); opacity: 0; }
+}
+
+/* ---------------- Page Title ---------------- */
+.page-title {
+  font-size: 3rem;
+  text-align: center;
+  font-weight: 800;
+  background: linear-gradient(90deg, #9e0606, #9b2a2a); /* Red to black gradient */
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 1rem;
+  text-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+}
+
+/* ---------------- Glass Cards ---------------- */
+.team-overview-page .card-glass {
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 0, 0, 0.3); /* Red border */
+  padding: 2rem;
+  width: 100%;
+  max-width: 1200px;
+  margin: 1rem 0;
+  box-sizing: border-box;
+  z-index: 1;
+}
+
+/* ---------------- Card Content ---------------- */
+.team-overview-page .card-glass .card-content {
+  padding: 1.5rem;
+  color: #571010; /* Text black */
+}
+
+/* ---------------- Badge Styling ---------------- */
+.team-overview-page .badge {
+  font-weight: 500;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  text-transform: uppercase;
+  background-color: rgba(255,0,0,0.1); /* Light red background */
+  color: #8e0b0b; /* Red text */
+  border: 1px solid #7d0d0d; /* Red border */
+}
+
+/* ---------------- Progress Bar ---------------- */
+.team-overview-page .progress {
+  height: 0.75rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background-color: rgba(200, 200, 200, 0.3); /* Light gray background */
+}
+
+.team-overview-page .progress > div {
+  background-color: rgba(172, 14, 14, 0.7); /* Red progress */
+}
+
+/* ---------------- Team Member Card ---------------- */
+.team-overview-page .team-member-card {
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 0, 0, 0.3); /* Red border */
+  background: rgba(255, 255, 255, 0.4);
+  transition: all 0.3s ease;
+}
+
+.team-overview-page .team-member-card:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------------- Responsive Adjustments ---------------- */
+@media (max-width: 768px) {
+  .page-title {
+    font-size: 2.25rem;
+  }
+}
