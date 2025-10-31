@@ -21,6 +21,7 @@ import { NotificationsPage } from "@/pages/NotificationsPage";
 import { TeamOverview } from "@/pages/TeamOverview"; 
 import RoleManagementPage from "@/pages/RoleManagementPage"; 
 import SystemSettingsPage from "@/pages/SystemSettingsPage"; // ✅ New System Settings page
+import LeavePolicyPage from "@/pages/Admin/LeavePolicy";
 
 const queryClient = new QueryClient();
 
@@ -173,6 +174,16 @@ const AppRoutes = () => {
         element={
           <RoleProtectedRoute allowedRoles={["super_admin"]}>
             <SystemSettingsPage />
+          </RoleProtectedRoute>
+        }
+      />
+
+      {/* Leave Policy (Super Admin only) */}
+      <Route
+        path="/admin/leave-policy"
+        element={
+          <RoleProtectedRoute allowedRoles={["super_admin"]}>
+            <LeavePolicyPage />
           </RoleProtectedRoute>
         }
       />

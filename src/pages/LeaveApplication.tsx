@@ -11,12 +11,10 @@ import { useAuth } from '@/contexts/AuthContext';
 
 import './LeaveApplication.css';
 
-const leaveTypes = [
-  { value: 'annual', label: 'Annual Leave', balance: 18 },
-  { value: 'sick', label: 'Sick Leave', balance: 12 },
-  { value: 'personal', label: 'Personal Leave', balance: 5 },
-  { value: 'maternity', label: 'Maternity Leave', balance: 90 },
-  { value: 'emergency', label: 'Emergency Leave', balance: 3 },
+const baseLeaveTypes = [
+  { value: 'annual', label: 'Annual Leave' },
+  { value: 'casual', label: 'Casual Leave' },
+  { value: 'sick', label: 'Sick Leave' },
 ];
 
 export const LeaveApplication = () => {
@@ -31,7 +29,8 @@ export const LeaveApplication = () => {
   const { toast } = useToast();
   const { user } = useAuth();
 
-  const selectedLeaveType = leaveTypes.find(type => type.value === formData.leaveType);
+  const selectedLeaveType = baseLeaveTypes.find(type => type.value === formData.leaveType);
+  const [leaveBalances, setLeaveBalances] = useState<Record<string, number | null>>({});
 
   const calculateDays = () => {
     if (formData.fromDate && formData.toDate) {
@@ -64,13 +63,16 @@ export const LeaveApplication = () => {
 
       const cleanToken = String(token).replace(/^Bearer\s+/i, '');
 
+      // calculate days client-side for preview
+      const days = calculateDays();
+
       const leaveData = {
         leaveType: formData.leaveType,
         fromDate: formData.fromDate,
         toDate: formData.toDate,
         reason: formData.reason,
         halfDay: formData.halfDay,
-        days: calculateDays(),
+        days,
         submittedAt: new Date().toISOString(),
       };
 
@@ -94,6 +96,21 @@ export const LeaveApplication = () => {
           description: data.message || "Your leave request has been submitted for approval.",
         });
         setFormData({ leaveType: '', fromDate: '', toDate: '', reason: '', halfDay: false });
+        // refresh balances after successful submit
+        try {
+          const r2 = await fetch('http://127.0.0.1:5000/user-profile', { headers: { Authorization: `Bearer ${cleanToken}` } });
+          if (r2.ok) {
+            const fresh = await r2.json();
+            const fb = fresh.leaveBalances ?? fresh.balances ?? {};
+            setLeaveBalances({
+              annual: fb.annual ?? fb.annual_leave ?? null,
+              casual: fb.causal ?? fb.casual ?? null,
+              sick: fb.sick ?? null,
+            });
+          }
+        } catch (e) {
+          console.warn('Could not refresh balances after submit', e);
+        }
       } else if (response.status === 401) {
         toast({ title: 'Unauthorized', description: data.message || 'Authentication failed. Please login again.', variant: 'destructive' });
         // Optionally clear auth and redirect to login
@@ -111,6 +128,30 @@ export const LeaveApplication = () => {
       setLoading(false);
     }
   };
+
+  // fetch user balances on mount
+  React.useEffect(() => {
+    let mounted = true;
+    const fetchBalances = async () => {
+      try {
+        const token = localStorage.getItem('hrms_token')?.replace(/^Bearer\s+/i, '');
+        if (!token) return;
+        const res = await fetch('http://127.0.0.1:5000/user-profile', { headers: { Authorization: `Bearer ${token}` } });
+        const data = await res.json();
+          const b = data.leaveBalances ?? data.balances ?? {};
+          if (!mounted) return;
+          setLeaveBalances({
+            annual: b.annual ?? b.annual_leave ?? null,
+            casual: b.causal ?? b.casual ?? null,
+            sick: b.sick ?? null,
+          });
+      } catch (err) {
+        console.warn('Could not fetch balances', err);
+      }
+    };
+    fetchBalances();
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <div className="leave-application space-y-6">
@@ -146,14 +187,14 @@ export const LeaveApplication = () => {
                       <SelectValue placeholder="Select leave type" />
                     </SelectTrigger>
                     <SelectContent>
-                      {leaveTypes.map(type => (
-                        <SelectItem key={type.value} value={type.value}>
-                          <div className="flex justify-between w-full">
-                            <span>{type.label}</span>
-                            <span className="text-xs text-gray-500">({type.balance} days left)</span>
-                          </div>
-                        </SelectItem>
-                      ))}
+                        {baseLeaveTypes.map(type => (
+                          <SelectItem key={type.value} value={type.value}>
+                            <div className="flex justify-between w-full">
+                              <span>{type.label}</span>
+                              <span className="text-xs text-gray-500">({String(leaveBalances[type.value as string] ?? '—')} days left)</span>
+                            </div>
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -197,11 +238,16 @@ export const LeaveApplication = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {selectedLeaveType && <div className="summary-box blue"><h4>{selectedLeaveType.label}</h4><p>Available: {selectedLeaveType.balance} days</p></div>}
+                {selectedLeaveType && <div className="summary-box blue"><h4>{selectedLeaveType.label}</h4><p>Available: {String(leaveBalances[selectedLeaveType.value as string] ?? '—')} days</p></div>}
                 {calculateDays() > 0 && <div className="summary-box green"><h4>Duration</h4><p>{calculateDays()} day{calculateDays()!==1?'s':''}</p></div>}
                 <div className="space-y-2">
                   <h4 className="font-medium text-gray-900">Your Leave Balance</h4>
-                  {leaveTypes.map(t => <div key={t.value} className="flex justify-between text-sm"><span className="text-gray-600">{t.label}</span><span className="font-medium">{t.balance} days</span></div>)}
+                  {baseLeaveTypes.map(t => (
+                    <div key={t.value} className="flex justify-between text-sm">
+                      <span className="text-gray-600">{t.label}</span>
+                      <span className="font-medium">{String(leaveBalances[t.value as string] ?? '—')} days</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </CardContent>

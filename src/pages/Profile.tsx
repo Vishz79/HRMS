@@ -21,10 +21,15 @@ export const Profile = () => {
   const [saveMessage, setSaveMessage] = useState("");
 
   const teamMembersSample = [
-    { name: "John Doe", role: "Software Engineer", status: "Active" },
-    { name: "Jane Smith", role: "UI/UX Designer", status: "On Leave" },
-    { name: "Michael Lee", role: "QA Tester", status: "Active" },
+    // removed hard-coded team members in favor of real data fetched from backend
   ];
+
+  // live data
+  const [leaveBalances, setLeaveBalances] = useState<Record<string, number>>({});
+  const [notifications, setNotifications] = useState<Array<any>>([]);
+  const [attendanceToday, setAttendanceToday] = useState<any>(null);
+  const [teams, setTeams] = useState<Array<any>>([]);
+  const [selectedTeam, setSelectedTeam] = useState<any | null>(null);
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem("hrms_token");
@@ -44,6 +49,15 @@ export const Profile = () => {
           department: res.data.department || "",
         });
         if (res.data.profile_image) setProfileImage(res.data.profile_image);
+        // try to read balances if backend provides them
+        const balancesSrc = res.data.balances ?? res.data.leaveBalances ?? {};
+        setLeaveBalances({
+          annual: Number(balancesSrc.annual ?? balancesSrc.annual_leave ?? 0),
+          sick: Number(balancesSrc.sick ?? balancesSrc.sick_leave ?? 0),
+          personal: Number(balancesSrc.personal ?? 0),
+          maternity: Number(balancesSrc.maternity ?? 0),
+          emergency: Number(balancesSrc.emergency ?? 0),
+        });
       } catch (err) {
         console.error("fetchProfile error:", err);
       } finally {
@@ -52,6 +66,46 @@ export const Profile = () => {
     };
     fetchProfile();
   }, [user]);
+
+  // fetch notifications, attendance and teams; poll every 30s
+  useEffect(() => {
+    let mounted = true;
+    const fetchAll = async () => {
+      try {
+        const [notRes, attRes, teamsRes, statusRes] = await Promise.all([
+          axios.get('http://localhost:5000/notifications'),
+          axios.get('http://localhost:5000/attendance/my'),
+          axios.get('http://localhost:5000/teams'),
+          axios.get('http://localhost:5000/users/status/today')
+        ]);
+
+        if (!mounted) return;
+        setNotifications(Array.isArray(notRes.data) ? notRes.data.slice(0,5) : []);
+
+        // attendance/my returns array of records; pick today's record if present
+        const myRecords = Array.isArray(attRes.data) ? attRes.data : [];
+        const todayStr = new Date().toISOString().slice(0,10);
+        const todayRec = myRecords.find((r: any) => r.date === todayStr) ?? myRecords[myRecords.length - 1] ?? null;
+        setAttendanceToday(todayRec);
+
+        setTeams(Array.isArray(teamsRes.data) ? teamsRes.data : []);
+
+        // find user status in statusRes
+        const statusList = Array.isArray(statusRes.data) ? statusRes.data : [];
+        const meStatus = statusList.find((s: any) => s.email === profileData.email) ?? null;
+        if (meStatus && mounted) {
+          // merge onLeave/checkedIn into attendanceToday if present
+          setAttendanceToday((prev: any) => ({ ...prev, onLeave: meStatus.onLeave, checkedIn: meStatus.checkedIn }));
+        }
+      } catch (err) {
+        console.warn('fetchAll profile extras', err);
+      }
+    };
+
+    fetchAll();
+    const t = setInterval(fetchAll, 30000);
+    return () => { mounted = false; clearInterval(t); };
+  }, [profileData.email]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -238,77 +292,83 @@ export const Profile = () => {
           </div>
         </div>
 
-        {/* Leave Details */}
+        {/* Live Leave Balances */}
         <div className="glass-card info-card">
           <h2 className="page-subtitle mb-2">
-            <Calendar className="inline mr-2" /> Leave Details
+            <Calendar className="inline mr-2" /> Leave Balances
           </h2>
           {[
-            { type: "Annual Leave", days: "12 days left" },
-            { type: "Sick Leave", days: "5 days left" },
-            { type: "Emergency Leave", days: "2 days left" },
-          ].map((leave, idx) => (
-            <div
-              key={idx}
-              className="flex justify-between bg-white/40 px-3 py-2 rounded-lg hover:bg-white/50 transition backdrop-blur-sm mb-2"
-            >
-              <span>{leave.type}</span>
-              <Badge>{leave.days}</Badge>
+            { key: 'annual', label: 'Annual Leave' },
+            { key: 'casual', label: 'Casual Leave' },
+            { key: 'sick', label: 'Sick Leave' },
+          ].map((l) => (
+            <div key={l.key} className="flex justify-between bg-white/40 px-3 py-2 rounded-lg hover:bg-white/50 transition backdrop-blur-sm mb-2">
+              <span>{l.label}</span>
+              <Badge>{(l.key === 'sick' && ((leaveBalances as any)[l.key] == null)) ? 'Unlimited' : ((leaveBalances as any)[l.key] ?? '—')}</Badge>
             </div>
           ))}
         </div>
 
-        {/* Role-specific sections */}
-        {user.role === "employee" && (
-          <div className="glass-card info-card">
-            <h2 className="page-subtitle mb-2">
-              <Briefcase className="inline mr-2" /> My Projects
-            </h2>
-            <ul className="list-disc list-inside">
-              <li>Website Redesign – In Progress</li>
-              <li>HRMS Internal System – Completed</li>
+        {/* Today's attendance & status */}
+        <div className="glass-card info-card">
+          <h2 className="page-subtitle mb-2">Today's Attendance</h2>
+          {attendanceToday ? (
+            <div>
+              <p><strong>Date:</strong> {attendanceToday.date}</p>
+              <p><strong>Check-in:</strong> {attendanceToday.checkInTime ?? '-'}</p>
+              <p><strong>Check-out:</strong> {attendanceToday.checkOutTime ?? '-'}</p>
+              <p><strong>Worked hours:</strong> {attendanceToday.workedHours ?? '-'}</p>
+              <div className="mt-2">
+                {attendanceToday.onLeave && <Badge variant="destructive">On Leave</Badge>}
+                {attendanceToday.checkedIn && <Badge className="ml-2">Checked In</Badge>}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">No attendance recorded for today.</p>
+          )}
+        </div>
+
+        {/* Teams */}
+        <div className="glass-card info-card">
+          <h2 className="page-subtitle mb-2"><Users className="inline mr-2" /> Teams</h2>
+          {teams.length === 0 ? (
+            <p className="text-sm text-gray-500">You are not a member of any teams yet.</p>
+          ) : (
+            <ul className="divide-y divide-red-200">
+              {teams.filter(t => t.members.includes(profileData.email)).map((t, idx) => (
+                <li key={t._id ?? idx} className="py-2">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">{t.name}</div>
+                      <div className="text-sm text-gray-600">Members: {t.members.length}</div>
+                    </div>
+                    <div>
+                      <button className="px-2 py-1 bg-blue-600 text-white rounded" onClick={() => setSelectedTeam(t)}>View</button>
+                    </div>
+                  </div>
+                </li>
+              ))}
             </ul>
-          </div>
-        )}
+          )}
+        </div>
 
-        {user.role === "hr_manager" && (
-          <>
-            <div className="glass-card info-card">
-              <h2 className="page-subtitle mb-2">
-                <Users className="inline mr-2" /> Recruitment Overview
-              </h2><br></br>
-              <p>Open Positions: 4</p><br></br>
-              <p>Interviews Scheduled: 6</p>
-            </div>
-
-            <div className="glass-card info-card">
-              <h2 className="page-subtitle mb-2">
-                <Users2 className="inline mr-2" /> Team Members
-              </h2>
-              <ul className="divide-y divide-red-200">
-                {teamMembersSample.map((member, idx) => (
-                  <li
-                    key={idx}
-                    className="flex justify-between py-2 px-2 rounded-lg hover:bg-white/50 transition backdrop-blur-sm"
-                  >
-                    <span>
-                      {member.name} – {member.role}
-                    </span>
-                    <Badge
-                      className={`${
-                        member.status === "Active"
-                          ? "bg-green-200 text-green-900"
-                          : "bg-red-200 text-red-800"
-                      }`}
-                    >
-                      {member.status}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </>
-        )}
+        {/* Notifications */}
+        <div className="glass-card info-card">
+          <h2 className="page-subtitle mb-2">Recent Notifications</h2>
+          {notifications.length === 0 ? (
+            <p className="text-sm text-gray-500">No notifications</p>
+          ) : (
+            <ul className="divide-y divide-gray-200">
+              {notifications.map((n, i) => (
+                <li key={n._id ?? i} className="py-2">
+                  <div className="font-medium">{n.type}</div>
+                  <div className="text-sm text-gray-700">{n.message}</div>
+                  <div className="text-xs text-gray-400">{n.createdAt}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );

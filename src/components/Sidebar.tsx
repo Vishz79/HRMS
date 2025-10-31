@@ -57,6 +57,7 @@ const navigation = {
     { name: 'User   Management', href: '/users', icon: Users },
     { name: 'Role Management', href: '/roles', icon: Shield },
     { name: 'System Settings', href: '/settings', icon: Settings },
+    { name: 'Leave Policy', href: '/admin/leave-policy', icon: FileText },
     { name: 'Attendance', href: '/attendance', icon: Clock },
     { name: 'Leave Management', href: '/leave/approvals', icon: FileText },
     { name: 'Notifications', href: '/notifications', icon: Bell },

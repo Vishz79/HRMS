@@ -10,6 +10,7 @@ from pymongo import MongoClient
 from bson import ObjectId
 import base64
 from werkzeug.utils import secure_filename
+import calendar
 
 # -------------------------
 # Flask app setup
@@ -33,6 +34,8 @@ users_collection = db["usersdata"]
 leave_collection = db["leave_applications"]
 notifications_collection = db["notifications"]
 teams_collection = db["teams"]
+leave_policy_collection = db["leave_policy"]
+holidays_collection = db["holidays"]
 
 # -------------------------
 # Register Route
@@ -53,12 +56,35 @@ def register():
 
     hashed_pw = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
 
-    users_collection.insert_one({
+    # Ensure a leave policy exists (defaults)
+    policy = leave_policy_collection.find_one({})
+    if not policy:
+        policy = {
+            'annual': 14,
+            'sick_unlimited': True,
+            'casual': 7
+        }
+        leave_policy_collection.insert_one(policy)
+
+    # Compute initial leave balances for non-admin users
+    default_balances = {}
+    if role not in ['super_admin', 'hr_manager']:
+        default_balances = {
+            'annual': policy.get('annual', 14),
+            'sick': None if policy.get('sick_unlimited', True) else policy.get('sick_limit', None),
+            'casual': policy.get('casual', 7),
+        }
+
+    user_doc = {
         "email": email,
         "password": hashed_pw,
         "role": role,
-        "name": name
-    })
+        "name": name,
+    }
+    if default_balances:
+        user_doc['leaveBalances'] = default_balances
+
+    users_collection.insert_one(user_doc)
 
     return jsonify({"message": "User registered successfully!"}), 201
 
@@ -129,6 +155,18 @@ def get_user_profile():
         profile_image = user["profile_image"]
     else:
         profile_image = None
+
+    # ensure leaveBalances exists on user; if not, create with policy defaults
+    if 'leaveBalances' not in user:
+        policy = leave_policy_collection.find_one({}) or {}
+        default_balances = {
+            'annual': policy.get('annual', 14),
+            'casual': policy.get('casual', 7),
+            'sick': None if policy.get('sick_unlimited', True) else policy.get('sick_limit', None)
+        }
+        users_collection.update_one({'email': email}, {'$set': {'leaveBalances': default_balances}})
+        # merge into user object for response
+        user['leaveBalances'] = default_balances
 
     user["_id"] = str(user["_id"])
     user["profile_image"] = profile_image
@@ -327,6 +365,89 @@ def users_status_today():
     except Exception as e:
         return jsonify({'message': f'Server error: {str(e)}'}), 500
 
+
+# -------------------------
+# Leave Policy & Holidays
+# -------------------------
+
+@app.route('/leave-policy', methods=['GET'])
+@jwt_required()
+def get_leave_policy():
+    try:
+        policy = leave_policy_collection.find_one({}, {'_id': 0})
+        if not policy:
+            # default
+            policy = {
+                'annual': 14,
+                'sick_unlimited': True,
+                'casual': 7,
+                'maternity': 90,
+                'paternity': 14,
+                'monthly_alloc_from_working_days': True
+            }
+        return jsonify(policy), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/leave-policy', methods=['PUT'])
+@jwt_required()
+def update_leave_policy():
+    try:
+        claims = get_jwt()
+        if claims.get('role') not in ['hr_manager', 'super_admin']:
+            return jsonify({'message': 'Access denied'}), 403
+
+        data = request.get_json(force=True)
+        if not data:
+            return jsonify({'message': 'No data provided'}), 400
+
+        leave_policy_collection.update_one({}, {'$set': data}, upsert=True)
+        return jsonify({'message': 'Policy updated'}), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/holidays', methods=['GET'])
+@jwt_required()
+def list_holidays():
+    try:
+        holidays = list(holidays_collection.find({}))
+        for h in holidays:
+            h['_id'] = str(h['_id'])
+        return jsonify(holidays), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/holidays', methods=['POST'])
+@jwt_required()
+def add_holiday():
+    try:
+        claims = get_jwt()
+        if claims.get('role') not in ['hr_manager', 'super_admin']:
+            return jsonify({'message': 'Access denied'}), 403
+        data = request.get_json(force=True)
+        if not data or not data.get('date') or not data.get('name'):
+            return jsonify({'message': 'date and name required'}), 400
+        holidays_collection.insert_one({'date': data.get('date'), 'name': data.get('name')})
+        return jsonify({'message': 'Holiday added'}), 201
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/holidays/<hid>', methods=['DELETE'])
+@jwt_required()
+def delete_holiday(hid):
+    try:
+        claims = get_jwt()
+        if claims.get('role') not in ['hr_manager', 'super_admin']:
+            return jsonify({'message': 'Access denied'}), 403
+        holidays_collection.delete_one({'_id': ObjectId(hid)})
+        return jsonify({'message': 'Holiday removed'}), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
 # -------------------------
 # Leave Application Routes
 # -------------------------
@@ -341,16 +462,58 @@ def leave_application():
         if not data:
             return jsonify({"message": "Invalid request"}), 400
 
+        # compute requested days if not provided
+        half_day = data.get('halfDay', False)
+        days = data.get('days')
+        if days is None:
+            try:
+                from_date = datetime.strptime(data.get('fromDate'), '%Y-%m-%d')
+                to_date = datetime.strptime(data.get('toDate'), '%Y-%m-%d')
+                diff = (to_date - from_date).days
+                if diff < 0:
+                    return jsonify({'message': 'Invalid date range'}), 400
+                days = 0.5 if half_day else diff + 1
+            except Exception:
+                return jsonify({'message': 'Invalid or missing dates'}), 400
+
+        leave_type = data.get('leaveType')
+
+        # server-side validation against balances for finite leave types
+        user = users_collection.find_one({'email': current_user_email})
+        balances = user.get('leaveBalances', {}) if user else {}
+
+        # treat None as unlimited
+        def has_enough(balance_key, req_days):
+            val = balances.get(balance_key)
+            if val is None:
+                return True
+            try:
+                return float(val) >= float(req_days)
+            except Exception:
+                return False
+
+        # map leaveType to balance key (only these three types)
+        finite_map = {
+            'annual': 'annual',
+            'casual': 'casual',
+            'sick': 'sick'
+        }
+
+        if leave_type in finite_map and leave_type != 'sick':
+            bal_key = finite_map[leave_type]
+            if not has_enough(bal_key, days):
+                return jsonify({'message': f'Insufficient {leave_type} balance'}), 400
+
         leave_data = {
             "user_email": current_user_email,
             "user_name": claims.get("name"),
             "role": claims.get("role"),
-            "leaveType": data.get("leaveType"),
+            "leaveType": leave_type,
             "fromDate": data.get("fromDate"),
             "toDate": data.get("toDate"),
             "reason": data.get("reason"),
-            "halfDay": data.get("halfDay", False),
-            "days": data.get("days"),
+            "halfDay": half_day,
+            "days": days,
             "submittedAt": datetime.utcnow().isoformat(),
             "approvals": {
                 "supervisor": "Pending",
@@ -482,6 +645,33 @@ def approve_or_reject(leave_id):
                 "Leave Request",
                 "Your leave request was APPROVED by HR Manager"
             )
+            # Deduct balances for finite leave types when fully approved
+            try:
+                lt = leave.get('leaveType')
+                days = float(leave.get('days', 0))
+                finite_map = {
+                    'annual': 'annual',
+                    'casual': 'casual',
+                    'sick': 'sick'
+                }
+                # only deduct for finite types (annual, casual). Sick treated as unlimited when stored as None
+                if lt in ['annual', 'casual']:
+                    key = finite_map.get(lt)
+                    user = users_collection.find_one({'email': leave.get('user_email')})
+                    if user:
+                        balances = user.get('leaveBalances', {})
+                        current = balances.get(key)
+                        # None means unlimited -> skip (shouldn't happen for annual/casual)
+                        if current is not None:
+                            try:
+                                new_val = float(current) - days
+                                if new_val < 0:
+                                    new_val = 0
+                                users_collection.update_one({'email': leave.get('user_email')}, {'$set': {f'leaveBalances.{key}': new_val}})
+                            except Exception:
+                                pass
+            except Exception:
+                pass
 
         return jsonify({"message": f"Leave {action} by {role}"}), 200
 
