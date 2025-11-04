@@ -11,6 +11,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -19,7 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/use-toast";
-import "../styles/glass.css"; // use the same style file as dashboard
+import "../pages/userManagement.css"; // use the same style file as dashboard
 
 interface User {
   _id: string;
@@ -29,6 +36,25 @@ interface User {
   department: string;
   status: string;
 }
+
+// Exact role labels -> role IDs used by backend. Keep these IDs stable.
+const ROLE_OPTIONS = [
+  { value: "employee", label: "Employee" },
+  { value: "supervisor", label: "Supervisor" },
+  { value: "project_manager", label: "Project Manager" },
+  { value: "hr_manager", label: "HR Manager" },
+  { value: "super_admin", label: "Admin" },
+];
+
+const DEPARTMENT_OPTIONS = [
+  { value: "engineering", label: "Engineering" },
+  { value: "hr", label: "Human Resources" },
+  { value: "finance", label: "Finance" },
+  { value: "marketing", label: "Marketing" },
+  { value: "sales", label: "Sales" },
+  { value: "operations", label: "Operations" },
+  { value: "it", label: "IT Support" },
+];
 
 const UserManagement: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -197,19 +223,39 @@ const UserManagement: React.FC = () => {
               </div>
               <div>
                 <Label className="glass-text-secondary">Role</Label>
-                <Input
-                  className="glass-item"
+                <Select
                   value={newUser.role}
-                  onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                />
+                  onValueChange={(value) => setNewUser({ ...newUser, role: value })}
+                >
+                  <SelectTrigger className="glass-item">
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[10001]" side="bottom" align="start">
+                    {ROLE_OPTIONS.map((role) => (
+                      <SelectItem key={role.value} value={role.value}>
+                        {role.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label className="glass-text-secondary">Department</Label>
-                <Input
-                  className="glass-item"
+                <Select
                   value={newUser.department}
-                  onChange={(e) => setNewUser({ ...newUser, department: e.target.value })}
-                />
+                  onValueChange={(value) => setNewUser({ ...newUser, department: value })}
+                >
+                  <SelectTrigger className="glass-item">
+                    <SelectValue placeholder="Select a department" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[10001]" side="bottom" align="start">
+                    {DEPARTMENT_OPTIONS.map((dept) => (
+                      <SelectItem key={dept.value} value={dept.value}>
+                        {dept.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <Button className="glass-button w-full" onClick={handleAddUser}>
                 Save
@@ -292,27 +338,55 @@ const UserManagement: React.FC = () => {
               </div>
               <div>
                 <Label className="glass-text-secondary">Role</Label>
-                <Input
-                  className="glass-item"
+                <Select
                   value={editingUser.role}
-                  onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
-                />
+                  onValueChange={(value) => setEditingUser({ ...editingUser, role: value })}
+                >
+                  <SelectTrigger className="glass-item">
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[10001]" side="bottom" align="start">
+                    {ROLE_OPTIONS.map((role) => (
+                      <SelectItem key={role.value} value={role.value}>
+                        {role.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label className="glass-text-secondary">Department</Label>
-                <Input
-                  className="glass-item"
+                <Select
                   value={editingUser.department}
-                  onChange={(e) => setEditingUser({ ...editingUser, department: e.target.value })}
-                />
+                  onValueChange={(value) => setEditingUser({ ...editingUser, department: value })}
+                >
+                  <SelectTrigger className="glass-item">
+                    <SelectValue placeholder="Select a department" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[10001]" side="bottom" align="start">
+                    {DEPARTMENT_OPTIONS.map((dept) => (
+                      <SelectItem key={dept.value} value={dept.value}>
+                        {dept.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <Label className="glass-text-secondary">Status</Label>
-                <Input
-                  className="glass-item"
+                <Select
                   value={editingUser.status}
-                  onChange={(e) => setEditingUser({ ...editingUser, status: e.target.value })}
-                />
+                  onValueChange={(value) => setEditingUser({ ...editingUser, status: value })}
+                >
+                  <SelectTrigger className="glass-item">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent className="z-[10001]" side="bottom" align="start">
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <Button className="glass-button w-full" onClick={handleEditUser}>
                 Save Changes

@@ -2,8 +2,8 @@ from datetime import datetime
 from flask import Flask, request, jsonify
 import bcrypt
 from flask_jwt_extended import (
-    JWTManager, create_access_token, jwt_required,
-    get_jwt_identity, get_jwt
+    JWTManager, create_access_token, create_refresh_token,
+    jwt_required, get_jwt_identity, get_jwt
 )
 from flask_cors import CORS
 from pymongo import MongoClient
@@ -19,7 +19,13 @@ app = Flask(__name__)
 # Enable CORS for development: allow credentials and common origins
 CORS(app, supports_credentials=True, resources={r"/*": {"origins": "*"}})
 
+# NOTE: move this to env in production
 app.config['JWT_SECRET_KEY'] = 'your-secret-key'
+# Optional: configure token expirations if desired, e.g.:
+# from datetime import timedelta
+# app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=30)
+# app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=30)
+
 jwt = JWTManager(app)
 
 # -------------------------
@@ -115,10 +121,15 @@ def login():
             identity=email,
             additional_claims={"role": role, "name": name}
         )
+        refresh_token = create_refresh_token(
+            identity=email,
+            additional_claims={"role": role, "name": name}
+        )
 
         return jsonify({
             "message": "Login successful",
             "access_token": access_token,
+            "refresh_token": refresh_token,
             "user": {"email": email, "role": role, "name": name}
         }), 200
     else:
@@ -841,8 +852,11 @@ def get_recent_activities():
         return jsonify({"message": f"Server error: {str(e)}"}), 500
 
 
+# -------------------------
+# Refresh (expects a refresh token)
+# -------------------------
 @app.route('/refresh', methods=['POST'])
-@jwt_required()
+@jwt_required(refresh=True)
 def refresh():
     try:
         identity = get_jwt_identity()
@@ -860,9 +874,6 @@ def refresh():
 # -------------------------
 # Attendance Management
 # -------------------------
-from datetime import datetime
-from flask_jwt_extended import jwt_required, get_jwt_identity
-
 @app.route('/attendance/checkin', methods=['POST'])
 @jwt_required()
 def check_in():
@@ -901,9 +912,23 @@ def check_out():
         # idempotent: return OK when already checked out
         return jsonify({"message": "Already checked out for today"}), 200
 
-    check_in_time = datetime.strptime(record["checkInTime"], "%H:%M")
+    # compute worked hours properly by combining the stored date + time
+    try:
+        check_in_str = record.get("checkInTime")
+        # expected stored format is "HH:MM"
+        check_in_dt = datetime.strptime(f"{record.get('date')} {check_in_str}", "%Y-%m-%d %H:%M")
+    except Exception:
+        # fallback: parse only time (may give odd results across midnight)
+        try:
+            check_in_dt = datetime.strptime(record.get("checkInTime"), "%H:%M")
+            # replace the year/month/day to today to be safer
+            now = datetime.now()
+            check_in_dt = check_in_dt.replace(year=now.year, month=now.month, day=now.day)
+        except Exception:
+            check_in_dt = datetime.now()
+
     check_out_time = datetime.now()
-    worked_hours = round((check_out_time - check_in_time).seconds / 3600, 2)
+    worked_hours = round((check_out_time - check_in_dt).total_seconds() / 3600, 2)
 
     db.attendance.update_one(
         {"_id": record["_id"]},

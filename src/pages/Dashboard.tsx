@@ -14,7 +14,42 @@ import {
 // Import your glass.css file
 import '../styles/glass.css';
 
-const getDashboardContent = (role: string, stats: any, activities: string[]) => {
+  const getDashboardContent = (role: string, stats: any, activities: string[]) => {
+  // small helpers to format times and hours for display in cards
+  const formatTime = (val: any) => {
+    if (!val) return null;
+    try {
+      const s = String(val);
+      // HH:MM pattern (24h)
+      const hhmm = s.match(/^(\d{1,2}):(\d{2})$/);
+      if (hhmm) {
+        const h = parseInt(hhmm[1], 10);
+        const m = parseInt(hhmm[2], 10);
+        const d = new Date();
+        d.setHours(h, m, 0, 0);
+        return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      // ISO / full datetime
+      const parsed = Date.parse(s);
+      if (!isNaN(parsed)) {
+        return new Date(parsed).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      // fallback: return raw string
+      return s;
+    } catch (e) {
+      return String(val);
+    }
+  };
+
+  const formatHours = (val: any) => {
+    if (val == null || val === '') return '0 h';
+    const num = Number(val);
+    if (isNaN(num)) return `${val} h`;
+    const hours = Math.floor(num);
+    const minutes = Math.round((num - hours) * 60);
+    if (minutes === 0) return `${hours} h`;
+    return `${hours} h ${minutes} m`;
+  };
   const roleConfigs = {
     employee: {
       title: 'Employee Dashboard',
@@ -25,9 +60,11 @@ const getDashboardContent = (role: string, stats: any, activities: string[]) => 
         { title: 'Pending Requests', value: stats.pending_requests || '0', icon: FileText, color: 'text-black' },
         { title: 'Notifications', value: stats.notifications || '0', icon: Bell, color: 'text-black' },
       ],
+      // Use backend-provided check-in/check-out/working hours values when available
       cards: [
-        { title: 'Quick Actions', items: ['Apply for Leave', 'Mark Attendance', 'View Payslip', 'Update Profile'], icon: Clock },
-        { title: 'Recent Activities', items: activities, icon: CheckCircle }
+        { title: 'Check-In', items: [stats?.check_in_time ? `Checked in: ${formatTime(stats.check_in_time)}` : 'Not checked in'], icon: Clock },
+        { title: 'Check-Out', items: [stats?.check_out_time ? `Checked out: ${formatTime(stats.check_out_time)}` : 'Not checked out'], icon: Clock },
+        { title: 'Total Working Hours', items: [stats?.total_working_hours ? formatHours(stats.total_working_hours) : '0 h'], icon: CheckCircle }
       ]
     },
     supervisor: {
@@ -40,8 +77,9 @@ const getDashboardContent = (role: string, stats: any, activities: string[]) => 
         { title: 'On Leave Today', value: stats.on_leave_today || '0', icon: Calendar, color: 'text-black' },
       ],
       cards: [
-        { title: 'Team Overview', items: ['John Doe - Present', 'Jane Smith - On Leave', 'Mike Johnson - Present', 'Sarah Wilson - Late'], icon: Users },
-        { title: 'Pending Actions', items: activities, icon: AlertCircle }
+        { title: 'Check-In', items: [stats?.check_in_time ? `Checked in: ${formatTime(stats.check_in_time)}` : 'Not checked in'], icon: Clock },
+        { title: 'Check-Out', items: [stats?.check_out_time ? `Checked out: ${formatTime(stats.check_out_time)}` : 'Not checked out'], icon: Clock },
+        { title: 'Total Working Hours', items: [stats?.total_working_hours ? formatHours(stats.total_working_hours) : '0 h'], icon: CheckCircle }
       ]
     },
     project_manager: {
@@ -54,8 +92,9 @@ const getDashboardContent = (role: string, stats: any, activities: string[]) => 
         { title: 'On Leave Today', value: stats.on_leave_today || '0', icon: Calendar, color: 'text-black' },
       ],
       cards: [
-        { title: 'Project Status', items: ['Website Redesign - On Track', 'Mobile App - Delayed', 'API Integration - Completed', 'Testing Phase - In Progress'], icon: PieChart },
-        { title: 'Resource Planning', items: activities, icon: TrendingUp }
+        { title: 'Check-In', items: [stats?.check_in_time ? `Checked in: ${formatTime(stats.check_in_time)}` : 'Not checked in'], icon: Clock },
+        { title: 'Check-Out', items: [stats?.check_out_time ? `Checked out: ${formatTime(stats.check_out_time)}` : 'Not checked out'], icon: Clock },
+        { title: 'Total Working Hours', items: [stats?.total_working_hours ? formatHours(stats.total_working_hours) : '0 h'], icon: CheckCircle }
       ]
     },
     hr_manager: {
@@ -68,8 +107,9 @@ const getDashboardContent = (role: string, stats: any, activities: string[]) => 
         { title: 'Performance Reviews', value: stats.performance_reviews || '0', icon: FileText, color: 'text-black' },
       ],
       cards: [
-        { title: 'HR Metrics', items: ['Employee satisfaction: 4.2/5', 'Turnover rate: 3.2%', 'Average tenure: 2.8 years', 'Training completion: 89%'], icon: BookUser },
-        { title: 'Action Items', items: activities, icon: AlertCircle }
+        { title: 'Check-In', items: [stats?.check_in_time ? `Checked in: ${formatTime(stats.check_in_time)}` : 'Not checked in'], icon: Clock },
+        { title: 'Check-Out', items: [stats?.check_out_time ? `Checked out: ${formatTime(stats.check_out_time)}` : 'Not checked out'], icon: Clock },
+        { title: 'Total Working Hours', items: [stats?.total_working_hours ? formatHours(stats.total_working_hours) : '0 h'], icon: CheckCircle }
       ]
     },
     super_admin: {
@@ -104,8 +144,13 @@ export const Dashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      const token = localStorage.getItem('hrms_token');
-      if (!token) return;
+      // Sanitize token: stored value may already include the 'Bearer ' prefix
+      const raw = localStorage.getItem('hrms_token') ?? '';
+      const token = String(raw).replace(/^Bearer\s+/i, '');
+      if (!token) {
+        console.debug('No auth token found for dashboard fetch');
+        return;
+      }
 
       const [statsResponse, activitiesResponse] = await Promise.all([
         axios.get('http://127.0.0.1:5000/dashboard/stats', {
@@ -116,8 +161,49 @@ export const Dashboard = () => {
         })
       ]);
 
-      setStats(statsResponse.data);
-      setActivities(activitiesResponse.data.activities || []);
+      // Debugging: log raw responses so we can see field names returned by backend
+      console.debug('dashboard/stats response:', statsResponse.data);
+      console.debug('dashboard/recent-activities response:', activitiesResponse.data);
+
+      // Normalize known backend field name variations (camelCase vs snake_case)
+      const rawStats = statsResponse.data || {};
+      const normalizedStats: any = {
+        ...rawStats,
+        check_in_time:
+          rawStats.check_in_time ?? rawStats.checkInTime ?? rawStats.check_in ?? null,
+        check_out_time:
+          rawStats.check_out_time ?? rawStats.checkOutTime ?? rawStats.check_out ?? null,
+        total_working_hours:
+          rawStats.total_working_hours ?? rawStats.totalWorkingHours ?? rawStats.workedHours ?? rawStats.worked_hours ?? null,
+      };
+
+      // If backend stats don't include today's attendance, fall back to /attendance/my
+      if (!normalizedStats.check_in_time || !normalizedStats.check_out_time || normalizedStats.total_working_hours == null) {
+        try {
+          const attendanceRes = await axios.get('http://127.0.0.1:5000/attendance/my', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          console.debug('/attendance/my response:', attendanceRes.data);
+          const records = Array.isArray(attendanceRes.data) ? attendanceRes.data : (attendanceRes.data.records || []);
+          // find today's record by date (YYYY-MM-DD) or the latest one
+          const today = new Date().toISOString().slice(0, 10);
+          let todays = records.find((r: any) => r.date === today) || records[0] || null;
+          if (todays) {
+            // backend might use different keys - normalize
+            const ci = todays.checkInTime ?? todays.check_in_time ?? todays.check_in ?? null;
+            const co = todays.checkOutTime ?? todays.check_out_time ?? todays.check_out ?? null;
+            const wh = todays.workedHours ?? todays.worked_hours ?? todays.worked_hours ?? todays.worked_hours ?? null;
+            normalizedStats.check_in_time = normalizedStats.check_in_time || ci;
+            normalizedStats.check_out_time = normalizedStats.check_out_time || co;
+            normalizedStats.total_working_hours = normalizedStats.total_working_hours ?? wh;
+          }
+        } catch (e) {
+          console.debug('attendance/my fallback failed:', e);
+        }
+      }
+
+      setStats(normalizedStats);
+      setActivities((activitiesResponse.data && activitiesResponse.data.activities) || []);
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
       // Set default values on error
@@ -136,10 +222,17 @@ export const Dashboard = () => {
 
     if (user) {
       fetchDashboardData();
-      
-      // Auto-refresh every 30 seconds
-      const interval = setInterval(fetchDashboardData, 30000);
-      return () => clearInterval(interval);
+      // Auto-refresh every 10 seconds so check-in/check-out values stay fresh.
+      const interval = setInterval(fetchDashboardData, 10000);
+
+      // Listen for explicit attendance updates (dispatched by Attendance component)
+      const onAttendanceUpdate = () => fetchDashboardData();
+      window.addEventListener('attendance-updated', onAttendanceUpdate);
+
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener('attendance-updated', onAttendanceUpdate);
+      };
     }
   }, [user, loading, navigate]);
 
@@ -197,8 +290,8 @@ export const Dashboard = () => {
           ))}
         </div>
 
-        {/* Detail Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  {/* Detail Cards */}
+  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           {content.cards.map((card, index) => (
             <Card key={index} className="glass-card border border-red-300">
               <CardHeader className="flex flex-row items-center space-x-4 p-6 pb-4">
