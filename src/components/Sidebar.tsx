@@ -55,11 +55,10 @@ const navigation = {
   super_admin: [
     { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
     { name: 'User   Management', href: '/users', icon: Users },
-    { name: 'Role Management', href: '/roles', icon: Shield },
     { name: 'System Settings', href: '/settings', icon: Settings },
     { name: 'Leave Policy', href: '/admin/leave-policy', icon: FileText },
     { name: 'Attendance', href: '/attendance', icon: Clock },
-    { name: 'Leave Management', href: '/leave/approvals', icon: FileText },
+    { name: 'Event Management', href: '/admin/events', icon: Calendar },
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Profile', href: '/profile', icon: User },
   ],

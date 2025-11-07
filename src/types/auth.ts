@@ -12,4 +12,6 @@ export interface AuthContextType {
   loading: boolean;
   error: string | null;
   refreshToken?: () => Promise<string | null>;
+  // current raw access token (if available)
+  token?: string | null;
 }

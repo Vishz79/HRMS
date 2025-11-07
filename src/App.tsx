@@ -22,6 +22,7 @@ import { TeamOverview } from "@/pages/TeamOverview";
 import RoleManagementPage from "@/pages/RoleManagementPage"; 
 import SystemSettingsPage from "@/pages/SystemSettingsPage"; // ✅ New System Settings page
 import LeavePolicyPage from "@/pages/Admin/LeavePolicy";
+import EventManagement from "@/pages/Admin/events";
 
 const queryClient = new QueryClient();
 
@@ -187,6 +188,15 @@ const AppRoutes = () => {
           </RoleProtectedRoute>
         }
       />
+
+      <Route
+        path="/admin/events"
+        element={
+       <RoleProtectedRoute allowedRoles={['super_admin']}>
+      <EventManagement />
+    </RoleProtectedRoute>
+  }
+/>
 
       {/* Error Routes */}
       <Route path="/access-denied" element={<AccessDenied />} />

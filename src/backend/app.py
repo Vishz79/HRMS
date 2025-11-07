@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from flask import Flask, request, jsonify
 import bcrypt
 from flask_jwt_extended import (
@@ -42,6 +42,97 @@ notifications_collection = db["notifications"]
 teams_collection = db["teams"]
 leave_policy_collection = db["leave_policy"]
 holidays_collection = db["holidays"]
+events_collection = db["events"]  
+attendance_collection = db["attendance"]
+
+# -------------------------
+# Utility helpers
+# -------------------------
+def require_roles(allowed_roles):
+    """
+    Decorator: after jwt_required(), call this to ensure the JWT claim 'role' is in allowed_roles.
+    Usage:
+      @jwt_required()
+      def endpoint():
+          if not require_roles([...]):
+              return jsonify(...), 403
+    But here we provide a helper that raises by returning tuple.
+    """
+    def wrapper_check():
+        claims = get_jwt()
+        role = claims.get("role", "").lower()
+        return role in [r.lower() for r in allowed_roles]
+    return wrapper_check
+
+def create_notification(user_email, type_, message, status="unread"):
+    notifications_collection.insert_one({
+        "user_email": user_email,
+        "type": type_,
+        "message": message,
+        "status": status,
+        "createdAt": datetime.utcnow().isoformat()
+    })
+
+def isoify(dt):
+    """Return ISO datetime string for an input that may be datetime or string."""
+    if dt is None:
+        return None
+    if isinstance(dt, datetime):
+        return dt.isoformat()
+    # if it's a date
+    if isinstance(dt, date):
+        return datetime(dt.year, dt.month, dt.day).isoformat()
+    # try parse
+    try:
+        parsed = datetime.fromisoformat(str(dt))
+        return parsed.isoformat()
+    except Exception:
+        try:
+            parsed = datetime.strptime(str(dt), "%Y-%m-%dT%H:%M:%S.%fZ")
+            return parsed.isoformat()
+        except Exception:
+            try:
+                parsed = datetime.strptime(str(dt), "%Y-%m-%d")
+                return parsed.isoformat()
+            except Exception:
+                return str(dt)
+
+def to_output_event(doc, kind="event"):
+    """Normalize different sources (events/holiday/birthday) into a common schema."""
+    out = {
+        "id": str(doc.get("_id", "")) if doc.get("_id") else doc.get("id", ""),
+        "title": doc.get("title"),
+        "description": doc.get("description", "") or "",
+        "startDate": isoify(doc.get("startDate") or doc.get("date") or doc.get("startDateOverride")),
+        "endDate": isoify(doc.get("endDate") or doc.get("endDateOverride") or doc.get("startDate") or doc.get("date")),
+        "location": doc.get("location", ""),
+        "organizer": doc.get("organizer", None),
+        "capacity": doc.get("capacity", None),
+        "status": doc.get("status", "scheduled"),
+        "type": kind,  # 'event' | 'holiday' | 'birthday'
+        "raw": doc
+    }
+    return out
+
+def next_occurrence_for_month_day(month: int, day: int, from_date: date):
+    """
+    Given month & day, return next occurrence (date object) on or after from_date.
+    """
+    year = from_date.year
+    try:
+        cand = date(year, month, day)
+    except ValueError:
+        # invalid (e.g., Feb 29 in non-leap). fallback to March 1
+        try:
+            cand = date(year, month, min(day, 28))
+        except Exception:
+            cand = from_date
+    if cand < from_date:
+        try:
+            cand = date(year + 1, month, day)
+        except ValueError:
+            cand = date(year + 1, month, min(day, 28))
+    return cand
 
 # -------------------------
 # Register Route
@@ -150,6 +241,300 @@ def profile():
             "name": claims.get("name", "")
         }
     })
+
+
+# -------------------------
+# Event Management API (CRUD + Aggregation)
+# -------------------------
+@app.route('/api/events', methods=['GET'])
+@jwt_required()
+def list_events():
+    """
+    Returns combined events (from events collection), holidays, and birthdays.
+    Query params:
+      - from (YYYY-MM-DD) (optional)
+      - to   (YYYY-MM-DD) (optional)
+      - upcoming=1 (optional)  -> shorthand to return next 60 days
+      - limit=N (optional)
+    """
+    try:
+        # parse range
+        q_from = request.args.get('from')
+        q_to = request.args.get('to')
+        upcoming = request.args.get('upcoming')
+        limit = int(request.args.get('limit')) if request.args.get('limit') else None
+
+        today = datetime.utcnow().date()
+        if upcoming and upcoming in ['1', 'true', 'True']:
+            start_date = today
+            end_date = today + timedelta(days=60)
+        else:
+            start_date = None
+            end_date = None
+            if q_from:
+                try:
+                    start_date = datetime.strptime(q_from, "%Y-%m-%d").date()
+                except Exception:
+                    start_date = today
+            if q_to:
+                try:
+                    end_date = datetime.strptime(q_to, "%Y-%m-%d").date()
+                except Exception:
+                    end_date = today + timedelta(days=365)
+
+        # Build events list
+        combined = []
+
+        # 1) App events (your existing events collection)
+        mongo_query = {}
+        # If we have a date range, filter by startDate between
+        if start_date and end_date:
+            # convert to datetimes for query (start of day / end of day)
+            dt_from = datetime.combine(start_date, datetime.min.time())
+            dt_to = datetime.combine(end_date, datetime.max.time())
+            mongo_query = {"$or": [
+                {"startDate": {"$gte": dt_from, "$lte": dt_to}},
+                {"endDate": {"$gte": dt_from, "$lte": dt_to}},
+                {"startDate": {"$lte": dt_from}, "endDate": {"$gte": dt_to}}
+            ]}
+        elif start_date:
+            dt_from = datetime.combine(start_date, datetime.min.time())
+            mongo_query = {"endDate": {"$gte": dt_from}}
+        # else no filter => fetch recent or all (we'll limit later)
+        raw_events = list(events_collection.find(mongo_query).sort("startDate", 1).limit(limit or 1000))
+        for evt in raw_events:
+            combined.append(to_output_event(evt, kind="event"))
+
+        # 2) Holidays from holidays_collection
+        holidays = list(holidays_collection.find({}))
+        for h in holidays:
+            # expecting holiday document with 'date' field (YYYY-MM-DD or ISO)
+            h_date_raw = h.get("date")
+            h_date = None
+            if isinstance(h_date_raw, datetime):
+                h_date = h_date_raw.date()
+            else:
+                try:
+                    h_date = datetime.strptime(str(h_date_raw), "%Y-%m-%d").date()
+                except Exception:
+                    try:
+                        h_date = datetime.fromisoformat(str(h_date_raw)).date()
+                    except Exception:
+                        h_date = None
+            if h_date:
+                if (start_date and end_date and not (start_date <= h_date <= end_date)):
+                    continue
+                if (start_date and not end_date and h_date < start_date):
+                    continue
+                # create holiday event
+                holiday_doc = {
+                    "id": f"holiday_{str(h.get('_id'))}",
+                    "title": h.get("name", "Holiday"),
+                    "description": h.get("name", ""),
+                    "date": datetime.combine(h_date, datetime.min.time()),
+                }
+                combined.append(to_output_event(holiday_doc, kind="holiday"))
+
+        # 3) Birthdays — find users with birthday-like fields
+        # supported field names: 'birthday', 'dob', 'date_of_birth'
+        users_cursor = users_collection.find({}, {"name": 1, "email": 1, "birthday": 1, "dob": 1, "date_of_birth": 1})
+        for u in users_cursor:
+            # read candidate birthday field
+            b_raw = u.get("birthday") or u.get("dob") or u.get("date_of_birth")
+            if not b_raw:
+                continue
+            # parse birthday into month/day, allow several formats
+            b_date = None
+            try:
+                if isinstance(b_raw, datetime):
+                    b_date = b_raw.date()
+                else:
+                    # try ISO or YYYY-MM-DD
+                    b_date = datetime.fromisoformat(str(b_raw)).date()
+            except Exception:
+                try:
+                    b_date = datetime.strptime(str(b_raw), "%Y-%m-%d").date()
+                except Exception:
+                    # skip if unparseable
+                    b_date = None
+            if not b_date:
+                continue
+            # compute next occurrence of this month/day (taking year into account)
+            next_bday = next_occurrence_for_month_day(b_date.month, b_date.day, today)
+            if start_date and end_date and not (start_date <= next_bday <= end_date):
+                continue
+            if start_date and not end_date and next_bday < start_date:
+                continue
+            # create birthday event
+            birthday_doc = {
+                "id": f"bday_{u.get('email')}",
+                "title": f"Birthday — {u.get('name')}",
+                "description": f"{u.get('name')}'s birthday",
+                "date": datetime.combine(next_bday, datetime.min.time()),
+                "organizer": None
+            }
+            combined.append(to_output_event(birthday_doc, kind="birthday"))
+
+        # sort combined by startDate
+        def parse_start(it):
+            sd = it.get("startDate") or it.get("date")
+            try:
+                return datetime.fromisoformat(sd) if isinstance(sd, str) else sd
+            except Exception:
+                return datetime.utcnow()
+        combined.sort(key=parse_start)
+
+        # apply overall limit if provided
+        if limit:
+            combined = combined[:limit]
+
+        # If upcoming param requested as single list, return only closest items
+        return jsonify({"events": combined}), 200
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+@app.route('/api/events', methods=['POST'])
+@jwt_required()
+def create_event():
+    """
+    Create a new event. Only super_admin can create.
+    Expected JSON:
+    {
+      "title": "Team Sync",
+      "description": "...",
+      "startDate": "2025-11-10T09:00:00Z",
+      "endDate": "2025-11-10T10:00:00Z",
+      "location": "Main Hall",
+      "organizer": "organizer_email_or_id",
+      "capacity": 100,
+      "status": "scheduled"
+    }
+    """
+    try:
+        claims = get_jwt()
+        role = claims.get("role", "").lower()
+        if role not in ["super_admin"]:
+            return jsonify({"message": "Access denied"}), 403
+
+        data = request.get_json(force=True)
+        if not data or not data.get("title") or not data.get("startDate"):
+            return jsonify({"message": "title and startDate required"}), 400
+
+        # parse dates
+        start_raw = data.get("startDate")
+        end_raw = data.get("endDate") or data.get("startDate")
+        try:
+            start_dt = datetime.fromisoformat(start_raw) if isinstance(start_raw, str) else start_raw
+        except Exception:
+            try:
+                start_dt = datetime.strptime(start_raw, "%Y-%m-%dT%H:%M:%S.%fZ")
+            except Exception:
+                try:
+                    start_dt = datetime.strptime(start_raw, "%Y-%m-%dT%H:%M:%S")
+                except Exception:
+                    start_dt = datetime.utcnow()
+        try:
+            end_dt = datetime.fromisoformat(end_raw) if isinstance(end_raw, str) else end_raw
+        except Exception:
+            try:
+                end_dt = datetime.strptime(end_raw, "%Y-%m-%dT%H:%M:%S.%fZ")
+            except Exception:
+                try:
+                    end_dt = datetime.strptime(end_raw, "%Y-%m-%dT%H:%M:%S")
+                except Exception:
+                    end_dt = start_dt
+
+        event_doc = {
+            "title": data.get("title"),
+            "description": data.get("description", ""),
+            "startDate": start_dt,
+            "endDate": end_dt,
+            "location": data.get("location", ""),
+            "organizer": data.get("organizer"),  # could be user id or email
+            "attendees": data.get("attendees", []),
+            "capacity": data.get("capacity"),
+            "status": data.get("status", "scheduled"),
+            "createdAt": datetime.utcnow(),
+            "updatedAt": datetime.utcnow()
+        }
+
+        res = events_collection.insert_one(event_doc)
+
+        # create notification for all users (you can change to attendees only)
+        try:
+            all_users = users_collection.find({}, {"email": 1})
+            for u in all_users:
+                email_addr = u.get("email")
+                if email_addr:
+                    create_notification(email_addr, "Event", f"New event: {event_doc['title']}")
+        except Exception:
+            pass
+
+        return jsonify({"message": "Event created", "id": str(res.inserted_id)}), 201
+
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+@app.route('/api/events/<event_id>', methods=['PUT'])
+@jwt_required()
+def update_event(event_id):
+    try:
+        claims = get_jwt()
+        role = claims.get("role", "").lower()
+        if role not in ["super_admin"]:
+            return jsonify({"message": "Access denied"}), 403
+
+        data = request.get_json(force=True)
+        if not data:
+            return jsonify({"message": "No data provided"}), 400
+
+        # prepare update doc
+        update_doc = {}
+        for k in ["title", "description", "location", "organizer", "capacity", "status", "attendees"]:
+            if k in data:
+                update_doc[k] = data[k]
+
+        # handle optional date updates
+        if "startDate" in data:
+            try:
+                update_doc["startDate"] = datetime.fromisoformat(data["startDate"])
+            except Exception:
+                try:
+                    update_doc["startDate"] = datetime.strptime(data["startDate"], "%Y-%m-%dT%H:%M:%S.%fZ")
+                except Exception:
+                    pass
+        if "endDate" in data:
+            try:
+                update_doc["endDate"] = datetime.fromisoformat(data["endDate"])
+            except Exception:
+                try:
+                    update_doc["endDate"] = datetime.strptime(data["endDate"], "%Y-%m-%dT%H:%M:%S.%fZ")
+                except Exception:
+                    pass
+
+        update_doc["updatedAt"] = datetime.utcnow()
+
+        events_collection.update_one({"_id": ObjectId(event_id)}, {"$set": update_doc})
+        return jsonify({"message": "Event updated"}), 200
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+@app.route('/api/events/<event_id>', methods=['DELETE'])
+@jwt_required()
+def delete_event(event_id):
+    try:
+        claims = get_jwt()
+        role = claims.get("role", "").lower()
+        if role not in ["super_admin"]:
+            return jsonify({"message": "Access denied"}), 403
+
+        events_collection.delete_one({"_id": ObjectId(event_id)})
+        return jsonify({"message": "Event deleted"}), 200
+    except Exception as e:
+        return jsonify({"message": f"Server error: {str(e)}"}), 500
+
+
+
 
 # -------------------------
 # Get user profile
@@ -373,6 +758,61 @@ def users_status_today():
             })
 
         return jsonify(out), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+# -------------------------
+# Update or delete user (admin)
+# -------------------------
+@app.route('/users/<user_id>', methods=['PUT'])
+@jwt_required()
+def admin_update_user(user_id):
+    try:
+        claims = get_jwt()
+        role = claims.get('role')
+        if role not in ['super_admin', 'hr_manager']:
+            return jsonify({'message': 'Access denied'}), 403
+
+        data = request.get_json(force=True, silent=True)
+        if not data:
+            return jsonify({'message': 'No data provided'}), 400
+
+        # Only allow these fields to be updated by admin UI
+        allowed = ['name', 'email', 'role', 'department', 'status']
+        update_data = {k: v for k, v in data.items() if k in allowed}
+        if not update_data:
+            return jsonify({'message': 'No valid fields to update'}), 400
+
+        # If updating email, ensure uniqueness
+        if 'email' in update_data:
+            existing = users_collection.find_one({'email': update_data['email']})
+            if existing and str(existing.get('_id')) != user_id:
+                return jsonify({'message': 'Email already in use'}), 400
+
+        result = users_collection.update_one({'_id': ObjectId(user_id)}, {'$set': update_data})
+        if result.matched_count == 0:
+            return jsonify({'message': 'User not found'}), 404
+
+        return jsonify({'message': 'User updated successfully'}), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
+
+
+@app.route('/users/<user_id>', methods=['DELETE'])
+@jwt_required()
+def admin_delete_user(user_id):
+    try:
+        claims = get_jwt()
+        role = claims.get('role')
+        if role not in ['super_admin', 'hr_manager']:
+            return jsonify({'message': 'Access denied'}), 403
+
+        result = users_collection.delete_one({'_id': ObjectId(user_id)})
+        if result.deleted_count == 0:
+            return jsonify({'message': 'User not found'}), 404
+
+        return jsonify({'message': 'User deleted'}), 200
     except Exception as e:
         return jsonify({'message': f'Server error: {str(e)}'}), 500
 

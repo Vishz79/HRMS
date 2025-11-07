@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,21 +70,28 @@ const UserManagement: React.FC = () => {
     password: "",
   });
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const { token } = useAuth() as { token?: string };
 
   const fetchUsers = async () => {
+    if (!token) return;
     try {
-      const res = await axios.get("http://localhost:5000/users", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` },
+      // use dev-proxied relative path to avoid CORS in development
+      const res = await axios.get("/api/users", {
+        headers: { Authorization: `Bearer ${token}` },
       });
       setUsers(res.data);
     } catch (err) {
       console.error("Failed to fetch users:", err);
+      toast({ title: "Error", description: "Failed to load users", variant: "destructive" });
     }
   };
 
+  // re-run when token becomes available
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [token]);
 
   const handleAddUser = async () => {
     try {
@@ -95,7 +103,8 @@ const UserManagement: React.FC = () => {
         department: newUser.department,
       };
 
-      const res = await axios.post("http://localhost:5000/register", payload);
+  // POST via dev proxy
+  const res = await axios.post("/api/register", payload);
       toast({
         title: "User Added",
         description: res.data.message || `${newUser.name} registered successfully.`,
@@ -124,8 +133,10 @@ const UserManagement: React.FC = () => {
         status: editingUser.status,
       };
 
-      const res = await axios.put(`http://localhost:5000/users/${editingUser._id}`, payload, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` },
+      if (!token) throw new Error('No auth token');
+
+      const res = await axios.put(`/api/users/${editingUser._id}`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       toast({
@@ -137,32 +148,46 @@ const UserManagement: React.FC = () => {
       setEditingUser(null);
       setIsEditUserOpen(false);
     } catch (err: any) {
+      console.error('Failed to update user:', err);
       toast({
         title: "Error",
-        description: err.response?.data?.message || "Failed to update user",
+        description: err.response?.data?.message || err.message || "Failed to update user",
         variant: "destructive",
       });
     }
   };
 
   const handleDeleteUser = async (id: string) => {
+    // confirm destructive action
+    if (!window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) return;
+
     try {
-      const res = await axios.delete(`http://localhost:5000/users/${id}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("hrms_token")}` },
+      if (!token) throw new Error('No auth token');
+
+      setDeletingId(id);
+
+      const res = await axios.delete(`/api/users/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       toast({
         title: "User Deleted",
-        description: res.data.message,
+        description: res.data?.message || "User deleted successfully",
       });
 
-      fetchUsers();
+      await fetchUsers();
     } catch (err: any) {
+      console.error('Failed to delete user:', err);
+      // show more details when available
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message || err.response?.data || err.message;
       toast({
-        title: "Error",
-        description: err.response?.data?.message || "Failed to delete user",
+        title: status ? `Error (${status})` : "Error",
+        description: serverMsg || "Failed to delete user",
         variant: "destructive",
       });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -302,6 +327,7 @@ const UserManagement: React.FC = () => {
                     variant="destructive"
                     className="glass-button-outline"
                     onClick={() => handleDeleteUser(user._id)}
+                    disabled={deletingId === user._id}
                   >
                     Delete
                   </Button>

@@ -53,14 +53,13 @@ import '../styles/glass.css';
   const roleConfigs = {
     employee: {
       title: 'Employee Dashboard',
-      description: 'Overview of your work status and activities',
+      description: 'Overview of your leave status and attendance',
       stats: [
         { title: 'Leave Balance', value: stats.leave_balance || '0 days', icon: Calendar, color: 'text-black' },
         { title: 'Attendance This Month', value: stats.attendance || '0/0 days', icon: Clock, color: 'text-black' },
         { title: 'Pending Requests', value: stats.pending_requests || '0', icon: FileText, color: 'text-black' },
         { title: 'Notifications', value: stats.notifications || '0', icon: Bell, color: 'text-black' },
       ],
-      // Use backend-provided check-in/check-out/working hours values when available
       cards: [
         { title: 'Check-In', items: [stats?.check_in_time ? `Checked in: ${formatTime(stats.check_in_time)}` : 'Not checked in'], icon: Clock },
         { title: 'Check-Out', items: [stats?.check_out_time ? `Checked out: ${formatTime(stats.check_out_time)}` : 'Not checked out'], icon: Clock },

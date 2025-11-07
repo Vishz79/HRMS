@@ -13,18 +13,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => {
+    const t = localStorage.getItem('hrms_token');
+    return t ? String(t).replace(/^Bearer\s+/i, '') : null;
+  });
   const navigate = useNavigate();
 
   // Initialize auth state from localStorage and validate with backend
   useEffect(() => {
     const initializeAuth = async () => {
-      const token = localStorage.getItem('hrms_token');
+      const stored = localStorage.getItem('hrms_token');
       
-      if (token && !user) {
+      if (stored && !user) {
         try {
           // sanitize token and set axios default header so requests include it immediately
-          const clean = String(token ?? '').replace(/^Bearer\s+/i, '');
+          const clean = String(stored ?? '').replace(/^Bearer\s+/i, '');
           axios.defaults.headers.common['Authorization'] = `Bearer ${clean}`;
+          setToken(clean);
           const response = await axios.get('http://localhost:5000/profile');
           
           const userData = {
@@ -64,7 +69,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(userData);
         // store raw token and set axios default header immediately
         localStorage.setItem('hrms_token', response.data.access_token);
-        axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.access_token}`;
+        const clean = String(response.data.access_token).replace(/^Bearer\s+/i, '');
+        setToken(clean);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${clean}`;
         localStorage.setItem('hrms_user', JSON.stringify(userData));
         return true;
       }
@@ -78,8 +85,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = useCallback(() => {
     setUser(null);
+    setToken(null);
     localStorage.removeItem('hrms_token');
     localStorage.removeItem('hrms_user');
+    // remove axios header as well
+    try {
+      delete axios.defaults.headers.common['Authorization'];
+    } catch (e) {}
     navigate('/login');
   }, [navigate]);
 
@@ -147,6 +159,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     login,   // ✅ Always use backend now (no mockLogin)
     logout,
     isAuthenticated: !!user,
+    token,
     loading,
     error,
     refreshToken,
@@ -158,6 +171,38 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     </AuthContext.Provider>
   );
 };
+
+export const getEvents = async (token: string) => {
+  const res = await fetch("http://localhost:5000/api/events", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return res.json();
+};
+
+export const createEvent = async (token: string, data: any) => {
+  const res = await fetch("http://localhost:5000/api/events", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+  });
+  return res.json();
+};
+
+export const deleteEvent = async (token: string, id: string) => {
+  const res = await fetch(`http://localhost:5000/api/events/${id}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return res.json();
+};
+
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
