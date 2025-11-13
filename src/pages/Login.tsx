@@ -10,7 +10,7 @@ export const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login, user } = useAuth();
+  const { login, user, error: authError } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,15 +20,23 @@ export const Login = () => {
 
     try {
       const success = await login(email, password);
+      console.debug('login result:', { success, authError });
+
       if (success) {
         // Always navigate to dashboard after successful login
         navigate('/dashboard');
-      } else {
-        setError('Invalid email or password');
+        return;
       }
+
+      // Prefer explicit message from AuthContext if available, otherwise fall back
+      setError(authError ?? 'Invalid email or password');
     } catch (err) {
-      setError('An error occurred during login');
+      // Capture unexpected errors and prefer AuthContext message when present
+      console.error('Login submit error:', err);
+      const msg = authError ?? (err as any)?.message ?? 'An error occurred during login';
+      setError(msg);
     } finally {
+      // Ensure loading is always cleared even if something unexpected happens
       setLoading(false);
     }
   };
@@ -92,9 +100,9 @@ export const Login = () => {
             </button>
           </div>
 
-          {error && <p style={{ color: '#631d1dc7', fontSize: '1rem' }}>{error}</p>}
+          {(authError || error) && <p style={{ color: '#631d1dc7', fontSize: '1rem' }}>{authError || error}</p>}
 
-          <input type="submit" value={loading ? 'Signing in...' : 'Sign In'} />
+          <input type="submit" value={loading ? 'Signing in...' : 'Sign In'} disabled={loading} />
         </form>
 
         {/* Floating blur drops */}

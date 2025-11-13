@@ -296,11 +296,11 @@ html, body, #root {
   pointer-events: auto !important;
 }
 
-/* Fix dropdown z-index issues inside dialogs */
-[data-radix-select-content],
-[data-radix-select-viewport],
-.select-content,
-.z-\[10001\] {
+/* Fix dropdown z-index issues inside dialogs only. Do NOT apply these constraints globally
+   because they can override Radix/Popper layout and clip selects elsewhere. */
+[data-radix-dialog-content] [data-radix-select-content],
+[role="dialog"] [data-radix-select-content],
+.dialog-content [data-radix-select-content] {
   z-index: 10001 !important;
   position: fixed !important;
   background: rgba(255, 255, 255, 0.98) !important;
@@ -309,24 +309,34 @@ html, body, #root {
   border-radius: 8px !important;
   box-shadow: 0 10px 25px rgba(0,0,0,0.3) !important;
   min-width: 200px !important;
-  max-height: 200px !important;
+  /* allow full height inside dialogs to avoid clipping list items */
+  max-height: none !important;
   overflow-y: auto !important;
 }
 
-/* Ensure select portals are above everything */
-[data-radix-popper-content-wrapper],
+/* Ensure select portals inside dialogs are above everything */
+[data-radix-dialog-content] [data-radix-popper-content-wrapper],
+[role="dialog"] [data-radix-popper-content-wrapper],
+.dialog-content [data-radix-popper-content-wrapper],
 [data-radix-select-portal] {
   z-index: 10002 !important;
 }
 
-[data-radix-select-item] {
+/* Styling for select items inside dialogs */
+[data-radix-dialog-content] [data-radix-select-item],
+[role="dialog"] [data-radix-select-item],
+.dialog-content [data-radix-select-item] {
   padding: 0.5rem 0.75rem !important;
   cursor: pointer !important;
   transition: all 0.2s ease !important;
 }
 
-[data-radix-select-item]:hover,
-[data-radix-select-item][data-highlighted] {
+[data-radix-dialog-content] [data-radix-select-item]:hover,
+[role="dialog"] [data-radix-select-item]:hover,
+.dialog-content [data-radix-select-item]:hover,
+[data-radix-dialog-content] [data-radix-select-item][data-highlighted],
+[role="dialog"] [data-radix-select-item][data-highlighted],
+.dialog-content [data-radix-select-item][data-highlighted] {
   background: rgba(226, 97, 97, 0.1) !important;
   outline: none !important;
 }

@@ -1352,6 +1352,23 @@ def check_out():
     return jsonify({"message": "Check-out successful", "workedHours": worked_hours}), 200
 
 
+@app.route('/attendance/latest', methods=['GET'])
+@jwt_required()
+def get_latest_attendance():
+    employee_id = get_jwt_identity()
+
+    latest = db.attendance.find_one(
+        {"employeeId": employee_id},
+        sort=[("date", -1), ("checkInTime", -1)],
+        projection={"_id": 0}
+    )
+
+    if not latest:
+        return jsonify({"message": "No attendance records found"}), 404
+
+    return jsonify(latest), 200
+
+
 @app.route('/attendance/my', methods=['GET'])
 @jwt_required()
 def get_my_attendance():

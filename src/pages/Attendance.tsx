@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import "./Attendance.css";
+import axios from 'axios';
 
 // ✅ Define the attendance record type
 interface AttendanceRecord {
@@ -55,6 +56,27 @@ export const Attendance: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Fetch latest single attendance record (server may provide a lightweight endpoint)
+  const fetchLatestAttendance = async () => {
+    try {
+      const res = await axios.get('http://127.0.0.1:5000/attendance/latest', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const latest = res.data;
+      if (latest) {
+        // merge/replace today's record in attendanceData
+        setAttendanceData((prev) => {
+          const without = prev.filter((r) => r.date !== latest.date);
+          return [latest, ...without];
+        });
+        return latest;
+      }
+    } catch (e) {
+      // ignore
+    }
+    return null;
+  };
+
   // ✅ Handle Check-In
   const handleCheckIn = async () => {
     try {
@@ -68,7 +90,48 @@ export const Attendance: React.FC = () => {
       });
       const data = await res.json();
       setMessage(data.message);
-      if (res.ok) fetchAttendance();
+      if (res.ok) {
+        await fetchAttendance();
+      }
+      // notify other parts of the app (Dashboard) that attendance changed
+      if (res.ok && typeof window !== 'undefined') {
+        // try to fetch the fresh attendance record from the server to provide a reliable payload
+        let record = (data && (data.record || data.attendance || data)) || null;
+        try {
+          const latest = await fetchLatestAttendance();
+          if (latest) record = latest;
+        } catch (e) {}
+        try {
+          const recRes = await fetch("http://localhost:5000/attendance/my", {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (recRes.ok) {
+            const recJson = await recRes.json();
+
+            const records = Array.isArray(recJson)
+              ? recJson
+              : (recJson.records || recJson.data || []);
+
+            const today = new Date().toISOString().slice(0, 10);
+
+            // Correct: sort newest → oldest
+            const sorted = [...records].sort(
+              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+            );
+
+            record = sorted.find((r: any) => r.date === today) || sorted[0] || record;
+          }
+        } catch (e) {
+          // ignore and fallback to whatever 'data' provided
+        }
+        try {
+          window.dispatchEvent(
+            new CustomEvent('attendance-updated', { detail: { record } })
+          );
+        } catch (e) {
+          window.dispatchEvent(new Event('attendance-updated'));
+        }
+      }
     } catch (err) {
       setMessage("Check-in failed");
     } finally {
@@ -89,7 +152,45 @@ export const Attendance: React.FC = () => {
       });
       const data = await res.json();
       setMessage(data.message);
-      if (res.ok) fetchAttendance();
+      if (res.ok) {
+        await fetchAttendance();
+      }
+      // notify other parts of the app (Dashboard) that attendance changed
+      if (res.ok && typeof window !== 'undefined') {
+        let record = (data && (data.record || data.attendance || data)) || null;
+        try {
+          const latest = await fetchLatestAttendance();
+          if (latest) record = latest;
+        } catch (e) {}
+        try {
+          const recRes = await fetch("http://localhost:5000/attendance/my", {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (recRes.ok) {
+            const recJson = await recRes.json();
+
+            const records = Array.isArray(recJson)
+              ? recJson
+              : (recJson.records || recJson.data || []);
+
+            const today = new Date().toISOString().slice(0, 10);
+
+            // Correct: sort newest → oldest
+            const sorted = [...records].sort(
+              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+            );
+
+            record = sorted.find((r: any) => r.date === today) || sorted[0] || record;
+          }
+        } catch (e) {}
+        try {
+          window.dispatchEvent(
+            new CustomEvent('attendance-updated', { detail: { record } })
+          );
+        } catch (e) {
+          window.dispatchEvent(new Event('attendance-updated'));
+        }
+      }
     } catch (err) {
       setMessage("Check-out failed");
     } finally {

@@ -19,6 +19,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   });
   const navigate = useNavigate();
 
+  // Ensure axios sends cookies (refresh token) by default for same-origin/cross-origin if backend uses cookie-based refresh
+  axios.defaults.withCredentials = true;
+
   // Initialize auth state from localStorage and validate with backend
   useEffect(() => {
     const initializeAuth = async () => {
@@ -57,6 +60,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const response = await axios.post('http://localhost:5000/login', {
         email,
         password
+      }, {
+        timeout: 8000, // fail fast if backend not responding
       });
       
       if (response.data.access_token) {
@@ -97,13 +102,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshToken = useCallback(async (): Promise<string | null> => {
     try {
+      console.debug('[Auth] attempting token refresh');
       const response = await axios.post('http://localhost:5000/refresh', {}, {
-        withCredentials: true
+        withCredentials: true,
+        timeout: 8000,
       });
-      const newToken = response.data.access_token;
+      const newToken = response.data?.access_token || response.data?.token || null;
+      if (!newToken) {
+        throw new Error('No access token in refresh response');
+      }
+      const clean = String(newToken).replace(/^Bearer\s+/i, '');
       localStorage.setItem('hrms_token', newToken);
-      return newToken;
+      setToken(clean);
+      axios.defaults.headers.common['Authorization'] = `Bearer ${clean}`;
+      console.debug('[Auth] refresh succeeded');
+      return clean;
     } catch (err) {
+      console.error('[Auth] refresh failed', err);
       logout();
       return null;
     }
@@ -128,18 +143,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       response => response,
       async error => {
         const originalRequest = error.config;
-        
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        // If the request already attempted a refresh, don't loop
+        if (error.response?.status === 401 && !originalRequest?._retry) {
           originalRequest._retry = true;
-          
           try {
             const newToken = await refreshToken();
             if (newToken) {
+              // update default header for subsequent requests
+              axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+              originalRequest.headers = originalRequest.headers || {};
               originalRequest.headers.Authorization = `Bearer ${newToken}`;
               return axios(originalRequest);
             }
           } catch (refreshError) {
-            console.error('Token refresh failed:', refreshError);
+            console.error('[Auth] Token refresh failed during interceptor:', refreshError);
             logout();
           }
         }

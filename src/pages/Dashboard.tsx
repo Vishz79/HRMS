@@ -178,26 +178,56 @@ export const Dashboard = () => {
 
       // If backend stats don't include today's attendance, fall back to /attendance/my
       if (!normalizedStats.check_in_time || !normalizedStats.check_out_time || normalizedStats.total_working_hours == null) {
+        // Try lightweight single-record endpoint first
         try {
-          const attendanceRes = await axios.get('http://127.0.0.1:5000/attendance/my', {
+          const latestRes = await axios.get('http://127.0.0.1:5000/attendance/latest', {
             headers: { Authorization: `Bearer ${token}` }
           });
-          console.debug('/attendance/my response:', attendanceRes.data);
-          const records = Array.isArray(attendanceRes.data) ? attendanceRes.data : (attendanceRes.data.records || []);
-          // find today's record by date (YYYY-MM-DD) or the latest one
-          const today = new Date().toISOString().slice(0, 10);
-          let todays = records.find((r: any) => r.date === today) || records[0] || null;
-          if (todays) {
-            // backend might use different keys - normalize
+          console.debug('/attendance/latest response:', latestRes.data);
+          const todays = latestRes.data;
+          if (todays && (todays.date || todays.check_in_time || todays.checkInTime)) {
             const ci = todays.checkInTime ?? todays.check_in_time ?? todays.check_in ?? null;
             const co = todays.checkOutTime ?? todays.check_out_time ?? todays.check_out ?? null;
-            const wh = todays.workedHours ?? todays.worked_hours ?? todays.worked_hours ?? todays.worked_hours ?? null;
+            const wh = todays.workedHours ?? todays.worked_hours ?? null;
             normalizedStats.check_in_time = normalizedStats.check_in_time || ci;
             normalizedStats.check_out_time = normalizedStats.check_out_time || co;
             normalizedStats.total_working_hours = normalizedStats.total_working_hours ?? wh;
           }
         } catch (e) {
-          console.debug('attendance/my fallback failed:', e);
+          // fallback to full attendance/my list if latest doesn't exist or fails
+          try {
+            const attendanceRes = await axios.get('http://127.0.0.1:5000/attendance/my', {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            console.debug('/attendance/my response:', attendanceRes.data);
+
+            // find today's or most recent record
+            const records = Array.isArray(attendanceRes.data)
+              ? attendanceRes.data
+              : (attendanceRes.data.records || []);
+
+            const today = new Date().toISOString().slice(0, 10);
+
+            // Important: sort newest -> oldest
+            const sorted = [...records].sort(
+              (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+            );
+
+            const todays = sorted.find((r: any) => r.date === today) || sorted[0] || null;
+
+            if (todays) {
+              const ci = todays.checkInTime ?? todays.check_in_time ?? todays.check_in ?? null;
+              const co = todays.checkOutTime ?? todays.check_out_time ?? todays.check_out ?? null;
+              const wh = todays.workedHours ?? todays.worked_hours ?? null;
+
+              normalizedStats.check_in_time = normalizedStats.check_in_time || ci;
+              normalizedStats.check_out_time = normalizedStats.check_out_time || co;
+              normalizedStats.total_working_hours =
+                normalizedStats.total_working_hours ?? wh;
+            }
+          } catch (e2) {
+            console.debug('attendance/my fallback failed:', e2);
+          }
         }
       }
 
@@ -225,12 +255,30 @@ export const Dashboard = () => {
       const interval = setInterval(fetchDashboardData, 10000);
 
       // Listen for explicit attendance updates (dispatched by Attendance component)
-      const onAttendanceUpdate = () => fetchDashboardData();
-      window.addEventListener('attendance-updated', onAttendanceUpdate);
+      const onAttendanceUpdate = (ev: any) => {
+        try {
+          console.debug('[Dashboard] attendance-updated event received', ev?.detail);
+          // If the Attendance page provided the new record in the event detail, merge it in immediately
+          const rec = ev?.detail?.record;
+          if (rec) {
+            setStats((prev: any) => ({
+              ...prev,
+              check_in_time: (prev?.check_in_time) || rec.checkInTime || rec.check_in_time || rec.check_in || prev?.check_in_time,
+              check_out_time: (prev?.check_out_time) || rec.checkOutTime || rec.check_out_time || rec.check_out || prev?.check_out_time,
+              total_working_hours: (prev?.total_working_hours) ?? rec.workedHours ?? rec.worked_hours ?? prev?.total_working_hours,
+            }));
+          }
+        } catch (e) {
+          console.debug('attendance-updated handler error', e);
+        }
+        // Always refresh the full dashboard data as a fallback
+        fetchDashboardData();
+      };
+      window.addEventListener('attendance-updated', onAttendanceUpdate as EventListener);
 
       return () => {
         clearInterval(interval);
-        window.removeEventListener('attendance-updated', onAttendanceUpdate);
+  window.removeEventListener('attendance-updated', onAttendanceUpdate as EventListener);
       };
     }
   }, [user, loading, navigate]);

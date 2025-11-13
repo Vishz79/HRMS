@@ -75,17 +75,36 @@ const UserManagement: React.FC = () => {
   const { token } = useAuth() as { token?: string };
 
   const fetchUsers = async () => {
-    if (!token) return;
-    try {
-      // use dev-proxied relative path to avoid CORS in development
-      const res = await axios.get("/api/users", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setUsers(res.data);
-    } catch (err) {
-      console.error("Failed to fetch users:", err);
-      toast({ title: "Error", description: "Failed to load users", variant: "destructive" });
+    // ensure we have a token (best-effort). If missing, attempt fetch without auth as a fallback.
+    const cleanToken = token ? String(token).replace(/^Bearer\s+/i, "") : null;
+    if (!cleanToken) console.debug('[UserManagement] no token found, will try unauthenticated fetch as fallback');
+
+    // Try three strategies in order: dev-proxy relative path, direct backend host, unauthenticated
+    const attempts = [
+      { url: '/api/users', auth: !!cleanToken },
+      { url: 'http://127.0.0.1:5000/users', auth: !!cleanToken },
+      { url: '/api/users', auth: false },
+    ];
+
+    for (const attempt of attempts) {
+      try {
+        console.debug('[UserManagement] fetching users', attempt);
+        const res = await axios.get(attempt.url, attempt.auth ? {
+          headers: { Authorization: `Bearer ${cleanToken}` }
+        } : undefined);
+        // Accept array or wrapped { users: [...] } response shapes
+        const data = Array.isArray(res.data) ? res.data : (res.data.users || res.data.data || []);
+        setUsers(data);
+        return;
+      } catch (err: any) {
+        console.warn('[UserManagement] fetch attempt failed', attempt.url, err?.response?.status, err?.message);
+        // continue to next attempt
+      }
     }
+
+    // If we reach here, all attempts failed
+    console.error('Failed to fetch users after multiple attempts');
+    toast({ title: 'Error', description: 'Failed to load users (see console)', variant: 'destructive' });
   };
 
   // re-run when token becomes available
@@ -162,20 +181,51 @@ const UserManagement: React.FC = () => {
     if (!window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) return;
 
     try {
-      if (!token) throw new Error('No auth token');
+      // Resolve token from context or localStorage (handle either raw or 'Bearer ...')
+      const stored = token || localStorage.getItem('hrms_token') || '';
+      const cleanToken = String(stored).replace(/^Bearer\s+/i, '') || null;
 
+      // Optimistic UI: remove locally first for snappy UX, but keep a copy to restore on failure
+      const previous = users;
       setDeletingId(id);
+      setUsers((u) => u.filter((x) => x._id !== id));
 
-      const res = await axios.delete(`/api/users/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // Try multiple paths (add '/users' proxied path too) and include auth when available
+      const attempts = [
+        { url: `/api/users/${id}`, auth: !!cleanToken },
+        { url: `/users/${id}`, auth: !!cleanToken },
+        { url: `http://127.0.0.1:5000/users/${id}`, auth: !!cleanToken }
+      ];
 
-      toast({
-        title: "User Deleted",
-        description: res.data?.message || "User deleted successfully",
-      });
+      let lastErr: any = null;
+      for (const attempt of attempts) {
+        try {
+          console.debug('[UserManagement] deleting user', attempt.url, { auth: attempt.auth });
+          const res = await axios.delete(attempt.url, attempt.auth ? {
+            headers: { Authorization: `Bearer ${cleanToken}` }
+          } : undefined);
 
-      await fetchUsers();
+          toast({
+            title: "User Deleted",
+            description: res.data?.message || "User deleted successfully",
+          });
+
+          // fetchUsers to reconcile with server (best-effort)
+          await fetchUsers();
+          lastErr = null;
+          break;
+        } catch (err: any) {
+          console.warn('[UserManagement] delete attempt failed', attempt.url, err?.response?.status, err?.message, err?.response?.data);
+          lastErr = err;
+          // try next
+        }
+      }
+
+      if (lastErr) {
+        // restore previous users list
+        setUsers(previous);
+        throw lastErr;
+      }
     } catch (err: any) {
       console.error('Failed to delete user:', err);
       // show more details when available
