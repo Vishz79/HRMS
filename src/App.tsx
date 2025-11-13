@@ -19,7 +19,6 @@ import { Attendance } from "@/pages/Attendance";
 import { Profile } from "@/pages/Profile";
 import { NotificationsPage } from "@/pages/NotificationsPage";
 import { TeamOverview } from "@/pages/TeamOverview"; 
-import RoleManagementPage from "@/pages/RoleManagementPage"; 
 import SystemSettingsPage from "@/pages/SystemSettingsPage"; // ✅ New System Settings page
 import LeavePolicyPage from "@/pages/Admin/LeavePolicy";
 import EventManagement from "@/pages/Admin/events";
@@ -155,16 +154,6 @@ const AppRoutes = () => {
         element={
           <RoleProtectedRoute allowedRoles={["super_admin", "hr_manager"]}>
             <UserManagement />
-          </RoleProtectedRoute>
-        }
-      />
-
-      {/* ✅ Role Management (Admins & HR only) */}
-      <Route
-        path="/roles"
-        element={
-          <RoleProtectedRoute allowedRoles={["super_admin", "hr_manager"]}>
-            <RoleManagementPage />
           </RoleProtectedRoute>
         }
       />

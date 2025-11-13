@@ -763,61 +763,6 @@ def users_status_today():
 
 
 # -------------------------
-# Update or delete user (admin)
-# -------------------------
-@app.route('/users/<user_id>', methods=['PUT'])
-@jwt_required()
-def admin_update_user(user_id):
-    try:
-        claims = get_jwt()
-        role = claims.get('role')
-        if role not in ['super_admin', 'hr_manager']:
-            return jsonify({'message': 'Access denied'}), 403
-
-        data = request.get_json(force=True, silent=True)
-        if not data:
-            return jsonify({'message': 'No data provided'}), 400
-
-        # Only allow these fields to be updated by admin UI
-        allowed = ['name', 'email', 'role', 'department', 'status']
-        update_data = {k: v for k, v in data.items() if k in allowed}
-        if not update_data:
-            return jsonify({'message': 'No valid fields to update'}), 400
-
-        # If updating email, ensure uniqueness
-        if 'email' in update_data:
-            existing = users_collection.find_one({'email': update_data['email']})
-            if existing and str(existing.get('_id')) != user_id:
-                return jsonify({'message': 'Email already in use'}), 400
-
-        result = users_collection.update_one({'_id': ObjectId(user_id)}, {'$set': update_data})
-        if result.matched_count == 0:
-            return jsonify({'message': 'User not found'}), 404
-
-        return jsonify({'message': 'User updated successfully'}), 200
-    except Exception as e:
-        return jsonify({'message': f'Server error: {str(e)}'}), 500
-
-
-@app.route('/users/<user_id>', methods=['DELETE'])
-@jwt_required()
-def admin_delete_user(user_id):
-    try:
-        claims = get_jwt()
-        role = claims.get('role')
-        if role not in ['super_admin', 'hr_manager']:
-            return jsonify({'message': 'Access denied'}), 403
-
-        result = users_collection.delete_one({'_id': ObjectId(user_id)})
-        if result.deleted_count == 0:
-            return jsonify({'message': 'User not found'}), 404
-
-        return jsonify({'message': 'User deleted'}), 200
-    except Exception as e:
-        return jsonify({'message': f'Server error: {str(e)}'}), 500
-
-
-# -------------------------
 # Leave Policy & Holidays
 # -------------------------
 
@@ -975,6 +920,33 @@ def leave_application():
             "history": [],
             "updatedAt": datetime.utcnow().isoformat()
         }
+        # If the applicant is a supervisor, they should NOT approve their own request.
+        # Route approval to Project Manager first by auto-marking the supervisor step as Approved.
+        applicant_role = (claims.get("role") or "").lower()
+        if applicant_role == "supervisor":
+            leave_data["approvals"]["supervisor"] = "Approved"
+            # record an automatic history entry to indicate the supervisor-step was skipped
+            leave_data["history"].append({
+                "by_role": "system",
+                "by_email": current_user_email,
+                "by_name": claims.get("name"),
+                "action": "Auto-Approved",
+                "comment": "Applicant is a supervisor; routed to project manager",
+                "at": datetime.utcnow().isoformat()
+            })
+        # If the applicant is a project manager, skip supervisor and project_manager approval
+        # so the request goes directly to HR manager for approval only.
+        if applicant_role == "project_manager":
+            leave_data["approvals"]["supervisor"] = "Approved"
+            leave_data["approvals"]["project_manager"] = "Approved"
+            leave_data["history"].append({
+                "by_role": "system",
+                "by_email": current_user_email,
+                "by_name": claims.get("name"),
+                "action": "Auto-Approved",
+                "comment": "Applicant is a project manager; routed to HR manager",
+                "at": datetime.utcnow().isoformat()
+            })
 
         res = leave_collection.insert_one(leave_data)
         return jsonify({"message": "Leave application submitted successfully!", "id": str(res.inserted_id)}), 201
@@ -1036,6 +1008,9 @@ def approve_or_reject(leave_id):
         leave = leave_collection.find_one({"_id": ObjectId(leave_id)})
         if not leave:
             return jsonify({"message": "Leave not found"}), 404
+        # Prevent users from approving/rejecting their own leave requests
+        if actor_email == leave.get("user_email"):
+            return jsonify({"message": "You cannot approve or reject your own leave request"}), 403
 
         if leave.get("finalStatus") != "Pending":
             return jsonify({"message": f"Leave already {leave.get('finalStatus')}"}), 400

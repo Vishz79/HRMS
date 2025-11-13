@@ -16,7 +16,8 @@ export default defineConfig(({ mode }) => ({
         target: 'http://localhost:5000',
         changeOrigin: true,
         secure: false,
-        rewrite: (path) => path.replace(/^\/api/, ''),
+        // keep the /api prefix so backend routes that include /api/* are matched
+        // e.g. frontend /api/events -> backend http://localhost:5000/api/events
       },
     },
   },
