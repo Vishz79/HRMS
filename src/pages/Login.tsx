@@ -74,7 +74,7 @@ export const Login = () => {
             required
           />
 
-          <div style={{ position: 'relative' }}>
+          <div style={{ position: 'relative' }} className="password-wrapper">
             <input
               type={showPassword ? 'text' : 'password'}
               placeholder="Password"
@@ -88,7 +88,7 @@ export const Login = () => {
               style={{
                 position: 'absolute',
                 right: '10px',
-                top: '40%',
+                top: '50%',
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',

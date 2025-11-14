@@ -166,3 +166,18 @@ textarea:focus,
 button:focus {
   outline: none;
 }
+
+/* Password wrapper: reserve space for the show/hide button and center it */
+.password-wrapper input {
+  padding-right: 2.6rem; /* leave space for the eye button */
+}
+.password-wrapper button {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #631d1dc7;
+}
