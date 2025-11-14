@@ -231,9 +231,6 @@ export const LeaveStatus = () => {
                 <CardTitle className="flex items-center gap-2 text-red-900"><Calendar className="h-5 w-5"/> Leave History</CardTitle>
                 <CardDescription className="text-gray-700">View and manage your leave applications</CardDescription>
               </div>
-              <Button onClick={exportToPDF} variant="outline" className="flex items-center gap-2 border-red-400 text-red-700 hover:bg-red-50 rounded-lg">
-                <Download className="h-4 w-4"/> Export PDF
-              </Button>
             </div>
           </CardHeader>
 

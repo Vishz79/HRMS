@@ -63,7 +63,7 @@ const LeavePolicyPage = () => {
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Leave Policy & Holidays</h1>
+      <h1 className="text-2xl font-bold mb-4">Leave Policy</h1>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
@@ -86,29 +86,6 @@ const LeavePolicyPage = () => {
               <div className="pt-2">
                 <Button onClick={savePolicy}>Save Policy</Button>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Holidays</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <Input type="date" value={newHoliday.date} onChange={(e:any)=>setNewHoliday({...newHoliday, date: e.target.value})} />
-                <Input placeholder="Name" value={newHoliday.name} onChange={(e:any)=>setNewHoliday({...newHoliday, name: e.target.value})} />
-                <Button onClick={addHoliday}>Add</Button>
-              </div>
-              <ul className="space-y-2 mt-4">
-                {holidays.map(h => (
-                  <li key={h._id} className="flex justify-between items-center">
-                    <div>{h.date} — {h.name}</div>
-                    <Button variant="outline" onClick={()=>deleteHoliday(h._id)}>Remove</Button>
-                  </li>
-                ))}
-              </ul>
             </div>
           </CardContent>
         </Card>

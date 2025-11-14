@@ -24,22 +24,32 @@ body {
 
 .container {
   position: relative;
-  width: 170px;
-  max-width: 38vw;
+  width: min(72vw, 520px);
+  padding: 0 1rem; /* small side padding for very narrow viewports */
+  margin: 0 auto; /* center horizontally */
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 form {
-  background: rgba(230, 218, 218, 0.3);
-  padding: 3em;
+  background: rgba(230, 218, 218, 0.36);
+  /* padding clamps between small and large screens for better visual balance */
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  width: 100%;
+  max-width: 420px; /* enforce a comfortable form width (narrower) */
+  margin: 0 auto; /* center inside container */
   height: auto;
   border-radius: 20px;
   border-left: 1px solid var(--white);
   border-top: 1px solid var(--white);
-  backdrop-filter: blur(10px);
-  box-shadow: 20px 20px 40px -6px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
   text-align: center;
   position: relative;
-  transition: all 0.2s ease-in-out;
+  transition: all 0.18s ease-in-out;
+  box-sizing: border-box;
 }
 
 .logo {
@@ -60,19 +70,22 @@ form p {
 
 form input {
   background: transparent;
-  width: 250px;
-  padding: 0.8em 1.2em;
-  margin-bottom: 1.5em;
+  width: 100%;
+  max-width: 320px; /* shorter input length */
+  padding: 0.65em 1rem;
+  margin: 0.5em auto 0.9em auto;
+  display: block;
   border: none;
   border-left: 1px solid var(--white);
   border-top: 1px solid var(--white);
-  border-radius: 25px;
-  backdrop-filter: blur(5px);
-  box-shadow: 4px 4px 60px rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  backdrop-filter: blur(3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
   color: #580d0dff;
   font-weight: 500;
-  transition: all 0.2s ease-in-out;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+  transition: all 0.14s ease-in-out;
+  text-shadow: 0.8px 0.8px 2px rgba(0, 0, 0, 0.10);
+  box-sizing: border-box;
 }
 
 form input::placeholder {
@@ -82,15 +95,26 @@ form input::placeholder {
 
 form input[type="submit"] {
   margin-top: 10px;
-  width: 165px;
+  width: min(56%, 200px);
+  max-width: 200px;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
   font-size: 1rem;
   cursor: pointer;
   background: var(--red);
   color: #ebddddff;
   font-weight: bold;
   border: none;
-  transition: background 0.3s ease-in-out;
+  transition: background 0.22s ease-in-out, transform 0.12s ease;
+  padding: 0.9em 1.2em;
+  border-radius: 12px;
 }
+
+/* Slightly smaller logo so the card looks more compact */
+.logo { max-width: 84px; }
+
+form input[type="submit"]:active { transform: translateY(1px); }
 
 form input[type="submit"]:hover {
   background: #d1b9b4ff;
@@ -112,6 +136,28 @@ form input[type="submit"]:hover {
 .drop-3 { height: 100px; width: 100px; bottom: 120px; right: -50px; z-index: -1; }
 .drop-4 { height: 120px; width: 120px; top: -60px; right: -60px; }
 .drop-5 { height: 60px; width: 60px; bottom: 170px; left: 90px; z-index: -1; }
+
+/* Keep form nicely sized on very large screens */
+@media (min-width: 1200px) {
+  .container { max-width: 600px; }
+  form { max-width: 520px; padding: 3em; }
+}
+
+/* Hide or reposition decorative drops on small screens so they don't overlap the card */
+@media (max-width: 900px) {
+  .drop-4, .drop-1, .drop-3 { display: none; }
+  .drop-2 { right: 6px; bottom: -20px; transform: scale(0.85); }
+  .drop-5 { left: 12px; bottom: 100px; transform: scale(0.85); }
+  .login-bg { padding: 2rem 0; }
+}
+
+@media (max-width: 480px) {
+  /* mobile: hide all drops and tighten card */
+  .drop-1, .drop-2, .drop-3, .drop-4, .drop-5 { display: none; }
+  .container { width: min(96vw, 420px); }
+  form { padding: 1.25rem; border-radius: 14px; }
+  .logo { max-width: 72px; }
+}
 
 a,
 input:focus,

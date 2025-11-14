@@ -57,14 +57,7 @@ export const NotificationsPage = () => {
           <p className="notif-subtitle">Stay updated with system and HR alerts</p>
         </div>
 
-        <Tabs defaultValue="all" onValueChange={(val) => setFilter(val as any)} className="w-full">
-          <TabsList className="tabs-list">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="unread">Unread</TabsTrigger>
-            <TabsTrigger value="read">Read</TabsTrigger>
-          </TabsList>
-        </Tabs>
-
+        
         <div className="notif-list space-y-4">
           {filtered.map((note) => {
             const Icon = getIcon(note.type);
@@ -83,9 +76,6 @@ export const NotificationsPage = () => {
                       </div>
                     </div>
                   </div>
-                  <Badge className={`notif-badge ${getBadgeColor(note.status)}`}>
-                    {note.status}
-                  </Badge>
                 </CardHeader>
                 <CardContent className="notif-card-content">{note.message}</CardContent>
               </Card>

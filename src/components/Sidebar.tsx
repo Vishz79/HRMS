@@ -48,7 +48,7 @@ const navigation = {
     { name: 'User Management', href: '/users', icon: Users },
     { name: 'Leave Application', href: '/leave/apply', icon: FileText },
     { name: 'Leave Approvals', href: '/leave/approvals', icon: FileText },
-    { name: 'Attendance Reports', href: '/attendance', icon: Clock },
+    { name: 'Attendance', href: '/attendance', icon: Clock },
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Profile', href: '/profile', icon: User },
   ],
@@ -56,9 +56,6 @@ const navigation = {
     { name: 'Dashboard', href: '/dashboard', icon: BarChart3 },
     { name: 'User   Management', href: '/users', icon: Users },
     { name: 'System Settings', href: '/settings', icon: Settings },
-    { name: 'Leave Policy', href: '/admin/leave-policy', icon: FileText },
-    { name: 'Attendance', href: '/attendance', icon: Clock },
-    { name: 'Event Management', href: '/admin/events', icon: Calendar },
     { name: 'Notifications', href: '/notifications', icon: Bell },
     { name: 'Profile', href: '/profile', icon: User },
   ],
@@ -93,10 +90,11 @@ function Sidebar() {
     <div className={`fixed inset-0 z-40 ${menuOpen ? '' : 'hidden'}`}> 
       <div className="fixed inset-y-0 left-0 w-64 glass-sidebar flex flex-col">
         <div className="flex items-center flex-shrink-0 px-4 py-4 border-b border-white/20">
-          <img 
-            src="https://www.google.com/imgres?q=Ambrum%20Solutions&imgurl=https%3A%2F%2Fpbs.twimg.com%2Fprofile_images%2F1741524856829870080%2FQ1eUCr6X_400x400.jpg&imgrefurl=https%3A%2F%2Fx.com%2FAmbrumSolutions&docid=Rt-9cZRRgB3u4M&tbnid=90CJ0dnMXs34kM&vet=12ahUKEwiT4PacsIyQAxXtf_UHHWMCOycQM3oECCAQAA..i&w=400&h=400&hcb=2&itg=1&ved=2ahUKEwiT4PacsIyQAxXtf_UHHWMCOycQM3oECCAQAA" 
-            alt="HR Logo" 
-            className="w-8 h-8 rounded-lg" 
+          <img
+            src="/download.jpg"
+            alt="HR Logo"
+            className="w-8 h-8 rounded-lg"
+            onError={(e) => { (e.target as HTMLImageElement).src = 'https://via.placeholder.com/40?text=HR'; }}
           />
           <span className="ml-3 text-2xl font-semibold text-white">HRMS</span>
           <button
@@ -161,10 +159,11 @@ function Sidebar() {
       <div className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 glass-sidebar">
         <div className="flex flex-col flex-grow pt-5 pb-4 overflow-y-auto">
           <div className="flex items-center flex-shrink-0 px-4">
-            <img 
-              src="https://www.google.com/imgres?q=Ambrum%20Solutions&imgurl=https%3A%2F%2Fpbs.twimg.com%2Fprofile_images%2F1741524856829870080%2FQ1eUCr6X_400x400.jpg&imgrefurl=https%3A%2F%2Fx.com%2FAmbrumSolutions&docid=Rt-9cZRRgB3u4M&tbnid=90CJ0dnMXs34kM&vet=12ahUKEwiT4PacsIyQAxXtf_UHHWMCOycQM3oECCAQAA..i&w=400&h=400&hcb=2&itg=1&ved=2ahUKEwiT4PacsIyQAxXtf_UHHWMCOycQM3oECCAQAA" 
-              alt="HR Logo" 
-              className="w-8 h-8 rounded-lg" 
+            <img
+              src="/download.jpg"
+              alt="HR Logo"
+              className="w-8 h-8 rounded-lg"
+              onError={(e) => { (e.target as HTMLImageElement).src = 'https://via.placeholder.com/40?text=HR'; }}
             />
             <span className="ml-3 text-2xl font-semibold text-white">HRMS</span>
           </div>

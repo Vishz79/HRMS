@@ -16,8 +16,19 @@ import calendar
 # Flask app setup
 # -------------------------
 app = Flask(__name__)
-# Enable CORS for development: allow credentials and common origins
-CORS(app, supports_credentials=True, resources={r"/*": {"origins": "*"}})
+# Enable CORS for development: allow credentials and the dev origin(s).
+# When `supports_credentials=True`, Access-Control-Allow-Origin must not be '*',
+# so echo the front-end origin(s) explicitly used during development.
+from os import environ
+FRONTEND_ORIGINS = [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
+# Allow origins from env as comma-separated list if provided
+if environ.get('FRONTEND_ORIGINS'):
+    FRONTEND_ORIGINS = [o.strip() for o in environ.get('FRONTEND_ORIGINS').split(',') if o.strip()]
+
+CORS(app, supports_credentials=True, resources={r"/*": {"origins": FRONTEND_ORIGINS}})
 
 # NOTE: move this to env in production
 app.config['JWT_SECRET_KEY'] = 'your-secret-key'
@@ -642,6 +653,27 @@ def get_users():
     for u in users:
         u["_id"] = str(u["_id"])
     return jsonify(users), 200
+
+
+@app.route('/users/<user_id>', methods=['DELETE'])
+@jwt_required()
+def delete_user(user_id):
+    """Delete a user by id. Only `super_admin` and `hr_manager` can delete users."""
+    try:
+        claims = get_jwt()
+        role = claims.get('role', '').lower()
+
+        # simple RBAC: only these roles can delete users
+        if role not in ['super_admin', 'hr_manager']:
+            return jsonify({'message': 'Access denied'}), 403
+
+        res = users_collection.delete_one({'_id': ObjectId(user_id)})
+        if res.deleted_count == 0:
+            return jsonify({'message': 'User not found'}), 404
+
+        return jsonify({'message': 'User deleted'}), 200
+    except Exception as e:
+        return jsonify({'message': f'Server error: {str(e)}'}), 500
 
 
 @app.route('/teams', methods=['POST'])

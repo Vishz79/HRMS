@@ -260,9 +260,9 @@ export const LeaveApplication = () => {
             <CardContent>
               <ul className="text-sm text-gray-600 space-y-2">
                 <li>• Submit leave requests at least 3 days in advance</li>
-                <li>• Emergency leave can be applied retrospectively</li>
+                <li>• Sick leave can be applied retrospectively</li>
                 <li>• Medical certificate required for sick leave &gt; 3 days</li>
-                <li>• Annual leave must be approved by your supervisor</li>
+                <li>• Annual leave must be approved by HR manager</li>
               </ul>
             </CardContent>
           </Card>

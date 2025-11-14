@@ -128,49 +128,6 @@ const LeavePolicySection: React.FC<{
           </div>
         </div>
       </div>
-
-      {/* Holidays Management */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-semibold">Holidays</h3>
-        
-        <div className="flex gap-2">
-          <Input
-            type="date"
-            value={newHoliday.date}
-            onChange={(e) => setNewHoliday({ ...newHoliday, date: e.target.value })}
-            placeholder="Date"
-          />
-          <Input
-            placeholder="Holiday Name"
-            value={newHoliday.name}
-            onChange={(e) => setNewHoliday({ ...newHoliday, name: e.target.value })}
-          />
-          <Button onClick={addHoliday}>Add</Button>
-        </div>
-        
-        <div className="space-y-2">
-          {holidays.map(holiday => (
-            <div key={holiday._id} className="flex justify-between items-center p-3 bg-white/5 rounded-lg">
-              <div>
-                <span className="font-medium">{holiday.date}</span>
-                <span className="mx-2">—</span>
-                <span>{holiday.name}</span>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => deleteHoliday(holiday._id)}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-          
-          {holidays.length === 0 && (
-            <p className="text-gray-500 text-center py-4">No holidays added yet</p>
-          )}
-        </div>
-      </div>
     </div>
   );
 };
