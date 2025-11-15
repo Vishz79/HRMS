@@ -371,10 +371,6 @@ export const Dashboard = () => {
                   You have a great day ahead. Let's make it productive!
                 </p>
               </div>
-              <div className="flex space-x-3">
-                <Button className="glass-button-outline">Quick Tour</Button>
-                <Button className="glass-button">Get Started</Button>
-              </div>
             </div>
           </CardContent>
         </Card>
